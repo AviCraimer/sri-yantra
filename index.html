@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yantra Colour Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Neutral grey world on purpose, so the surround does not bias colour judgement. */
+  /* Layout: sticky positive|inverse pair on top; picker, part list and saved palettes below. */
+  --surround: #7a7a7a;
+  --panel: #6b6b6b;
+  --field: #5c5c5c;
+  --ink: #f4f4f4;
+  --ink-soft: #dcdcdc;
+  --rule: #8c8c8c;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--surround); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+main { max-width: 1080px; margin: 0 auto; padding: 0 16px 48px; display: grid; gap: 14px; }
+h1 { font-size: 20px; margin: 14px 0 0; text-wrap: balance; }
+h2 { font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); font-weight: 700; }
+button, input { font-family: inherit; }
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.stick { position: sticky; top: 0; z-index: 5; background: var(--surround); padding: 8px 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 760px; margin: 0 auto; }
+/* landscape screens: each yantra at most 35% of the window height, so the controls stay in view */
+@media (orientation: landscape) { .pair { max-width: min(760px, calc(70vh + 10px)); } }
+.yantra { border-radius: 10px; overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,.2); position: relative; aspect-ratio: 1; background: var(--c-page, #fff); }
+.yantra svg { display: block; width: 100%; height: 100%; cursor: pointer; }
+.yantra { container-type: inline-size; }
+/* glow: a blurred copy of the predicted after-image, screened on top, so bright parts shine into the dark around them */
+.yantra svg.bloom { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; filter: blur(1.4cqi) brightness(1.25); opacity: 0; }
+.yantra .cap { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; background: rgba(20,20,20,.7); color: #fff; border-radius: 6px; padding: 2px 7px; pointer-events: none; }
+@keyframes flash { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+.flash { animation: flash .35s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
+
+.panel { background: var(--panel); border-radius: 12px; padding: 14px; display: grid; gap: 12px; }
+.calview { display: grid; gap: 14px; }
+.calview[hidden] { display: none; }
+.caltrials { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 6px 8px; align-items: center; }
+.caltrials .h { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); opacity: .8; }
+.caltrials .sw { height: 30px; border-radius: 6px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 2px 4px; font: 600 10px var(--font-mono); color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.caltrials .x { background: none; border: 0; color: var(--ink); font-size: 18px; cursor: pointer; padding: 0 4px; }
+.calov { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #808080; touch-action: manipulation; user-select: none; -webkit-user-select: none; color: #eee; }
+.calov[hidden] { display: none; }
+.calov[data-stage="dark"] { background: #000; }
+.calov[data-stage="near"], .calov[data-stage="coarse"], .calov[data-stage="fine"], .calov[data-stage="rest"] { background: #111; }
+.calov .bar { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; }
+.calov .bar .t { font: 600 13px var(--font-body); color: #ccc; }
+.calov.lightbg .timer { color: rgba(0,0,0,.45); }
+.calov.lightbg .cbtn { color: #222; background: rgba(255,255,255,.6); border-color: rgba(0,0,0,.3); }
+.calov .timer { font: 600 13px var(--font-mono); color: rgba(255,255,255,.5); }
+.calov .cbtn { font: 600 13px var(--font-body); color: #eee; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.calov .stim { width: min(94vw, 82vh); aspect-ratio: 1; }
+.calov .stim svg { width: 100%; height: 100%; display: block; }
+.calov .grid { display: grid; gap: 3px; width: min(100vw, 760px); flex: 1; min-height: 0; padding: 50px 6px 6px; box-sizing: border-box; }
+.calov .grid button { border: 0; border-radius: 4px; cursor: pointer; min-height: 0; padding: 0; }
+.calov .rest { display: grid; gap: 16px; justify-items: center; text-align: center; padding: 20px; max-width: 420px; }
+.calov .rest p { margin: 0; color: #ccc; }
+.calov .rest .btn { font-size: 17px; padding: 14px 32px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+
+.current { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.current .sw { width: 34px; height: 34px; border-radius: 8px; border: 2px solid rgba(0,0,0,.3); }
+.current .sw.inv { width: 26px; height: 26px; }
+.current .name { font-weight: 700; font-size: 16px; }
+.current .codes { font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft); }
+input[type="text"] {
+  height: 38px; padding: 0 10px; color: var(--ink); background: var(--field);
+  border: 2px solid var(--rule); border-radius: 8px; font-size: 15px;
+}
+#hexIn { width: 9.5ch; font-family: var(--font-mono); text-transform: uppercase; }
+input[aria-invalid="true"] { border-color: #ffb3a8; }
+
+.sv .reach { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; pointer-events: none; }
+.sv .thumb { z-index: 1; }
+.sv { position: relative; height: 190px; border-radius: 10px; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.thumb { position: absolute; width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4); transform: translate(-50%, -50%); pointer-events: none; }
+.hue { position: relative; height: 28px; border-radius: 14px; cursor: pointer; touch-action: none;
+  background: linear-gradient(to right, #f00 0%, #ff0 16.67%, #0f0 33.33%, #0ff 50%, #00f 66.67%, #f0f 83.33%, #f00 100%); }
+.hue .thumb { top: 50%; }
+.fine { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; font-size: 13px; color: var(--ink-soft); }
+.fine output { font-family: var(--font-mono); color: var(--ink); min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; accent-color: #f4f4f4; height: 26px; }
+
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.part {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 6px;
+  text-align: left; color: var(--ink); background: var(--field); border: 2px solid transparent;
+  border-radius: 8px; padding: 5px 8px; cursor: pointer; font-size: 13px; font-weight: 500;
+}
+.part i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(0,0,0,.35); display: inline-block; }
+.part i.inv { width: 12px; height: 12px; margin-left: -9px; align-self: end; border-radius: 3px; }
+.part[aria-pressed="true"] { border-color: #fff; background: #4f4f4f; font-weight: 700; }
+.part { grid-template-columns: auto auto 1fr auto; }
+.part.syncing { border-style: dashed; border-color: #fff; }
+.link { display: inline-flex; align-items: center; gap: 2px; color: var(--ink); }
+.link svg { width: 14px; height: 14px; }
+.link b { display: inline-grid; place-items: center; min-width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 10px var(--font-mono); padding: 0 2px; box-sizing: border-box; }
+#syncBtn { display: inline-flex; align-items: center; gap: 6px; }
+#syncBtn svg { width: 16px; height: 16px; }
+#syncBtn[aria-pressed="true"] { background: var(--ink); color: #333; }
+.yantra.syncmode [data-part] { cursor: copy; }
+.yantra [data-part].ingroup { stroke: #fff; stroke-width: 5; stroke-dasharray: 14 8; }
+.depthOnly[hidden] { display: none; }
+select { font: 500 14px var(--font-body); color: var(--ink); background: var(--field); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 8px; color-scheme: dark; }
+
+.seg { display: inline-flex; border: 2px solid var(--rule); border-radius: 9px; overflow: hidden; }
+.seg button { font: 600 13px var(--font-body); color: var(--ink); background: transparent; border: 0; padding: 0 12px; height: 38px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #333; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: 700 14px var(--font-body); color: #2d2d2d; background: var(--ink); border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--rule); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.status { font-size: 13px; color: var(--ink-soft); min-height: 1.2em; }
+.status.warn { color: #ffd2c9; }
+
+.plist { display: grid; gap: 6px; }
+.pal { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; background: var(--field); border-radius: 8px; padding: 6px 8px; border: 2px solid transparent; }
+.pal.loaded { border-color: #fff; }
+.pal .strip { display: grid; grid-template-columns: repeat(10, 9px); grid-auto-rows: 9px; gap: 1px; }
+.pal .strip i { display: block; }
+.pal .meta { min-width: 0; }
+.pal .meta b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.pal .meta span { font-size: 12px; color: var(--ink-soft); }
+.pal .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.empty { font-size: 13px; color: var(--ink-soft); }
+.note { font-size: 13px; color: var(--ink-soft); margin: 0; max-width: 70ch; }
+.tabs { display: flex; gap: 6px; margin-top: 10px; }
+.tab { font: 700 14px var(--font-body); color: var(--ink); background: transparent; border: 2px solid var(--rule); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.tab[aria-current="page"] { background: var(--ink); color: #333; border-color: var(--ink); }
+/* ---- Export tab ---- */
+.export { display: grid; gap: 10px; }
+.export[hidden] { display: none; }
+/* preview: full-bleed on phone, sticky so it stays in view while choices change below it */
+.stagewrap { position: sticky; top: 0; z-index: 5; margin: 0 -16px; background: var(--surround); padding-bottom: 4px; }
+.xstage { position: relative; background: var(--stage-bg, #fff); padding: 8px 6px 10px; display: grid; justify-items: center; align-content: center; gap: 6px; transition: background .2s; }
+.xstage .dots { display: grid; grid-template-columns: var(--eye) var(--eye); column-gap: var(--gap); }
+.xstage .dots span { justify-self: center; width: 12px; height: 12px; border-radius: 50%; background: var(--dot, #000); }
+.xstage .imgs { display: grid; grid-template-columns: repeat(var(--n), var(--eye)); column-gap: var(--gap); }
+.xstage .imgs > div { position: relative; width: var(--eye); aspect-ratio: 1; }
+.xstage .imgs svg { display: block; width: 100%; height: 100%; }
+.xstage.both { background: var(--surround); }
+.xstage.both .imgs > div { border-radius: 8px; overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,.2); }
+.xstage .cap { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; background: rgba(20,20,20,.7); color: #fff; border-radius: 6px; padding: 2px 7px; pointer-events: none; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px 2px; min-height: 46px; }
+.ctl { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 2px solid var(--rule); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.ctl svg { width: 16px; height: 16px; }
+.track { flex: 1 1 auto; height: 4px; border-radius: 2px; background: rgba(0,0,0,.25); overflow: hidden; }
+.track i { display: block; height: 100%; width: 0; background: var(--ink); }
+.xhint { flex: 1 1 auto; font-size: 13px; color: var(--ink-soft); text-align: center; margin: 0; }
+.closefs { position: absolute; top: 10px; right: 10px; z-index: 2; }
+/* full screen: the preview alone, on its own background */
+.stagewrap.full { position: fixed; inset: 0; z-index: 60; margin: 0; display: grid; grid-template-rows: 1fr auto; background: var(--stage-bg, #fff); padding: 0; }
+.stagewrap.full .xstage { background: transparent; }
+.stagewrap.full .bar { background: transparent; padding-bottom: 10px; }
+.stagewrap.full .bar .ctl { background: rgba(40,40,40,.75); color: #fff; border-color: transparent; }
+.stagewrap.full .track { background: rgba(128,128,128,.35); }
+.stagewrap.full .track i { background: #888; }
+.stagewrap.full .xhint { color: #888; }
+.choices { gap: 10px; }
+.f { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; align-items: center; }
+.f > .lab { font-size: 13px; color: var(--ink-soft); }
+.f .seg { display: flex; }
+.f .seg button { flex: 1 1 0; padding: 0 6px; white-space: nowrap; height: 38px; }
+.xsub { display: grid; gap: 10px; padding: 10px 0 0; border-top: 1px solid rgba(255,255,255,.12); }
+.range { display: grid; grid-template-columns: minmax(0, 1fr) 5.2ch; gap: 8px; align-items: center; }
+.range output { font: 600 13px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.inl { display: flex; gap: 8px; align-items: center; }
+.inl select { flex: 1 1 auto; height: 38px; min-width: 0; }
+.step { display: inline-flex; align-items: center; border: 2px solid var(--rule); border-radius: 9px; overflow: hidden; height: 38px; flex: none; }
+.step button { width: 34px; height: 100%; border: 0; background: transparent; color: var(--ink); font: 700 18px var(--font-body); cursor: pointer; }
+.step output { min-width: 4.2ch; text-align: center; font: 600 13px var(--font-mono); padding: 0 4px; }
+.info { font-size: 13px; color: var(--ink-soft); display: flex; align-items: center; gap: 8px; }
+.pageg { display: inline-grid; place-items: center; background: #f4f4f4; border-radius: 1.5px; gap: 1px; flex: none; }
+.pageg i { display: block; background: #555; }
+.go { width: 100%; display: grid; gap: 1px; padding: 10px 14px; text-align: left; border-radius: 10px; }
+.go b { font-size: 16px; }
+.go span { font: 500 12.5px var(--font-body); color: #444; }
+.below { font-size: 13px; color: var(--ink-soft); margin: 0; min-height: 1.2em; }
+.below.warn { color: #ffd2c9; }
+@keyframes xflash { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+.xflash { animation: xflash .35s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .xflash { animation: none; } }
+/* desktop and landscape: preview left, choices right */
+@media (min-width: 860px) {
+  .export { grid-template-columns: minmax(0, 1fr) 372px; align-items: start; gap: 16px; }
+  .stagewrap { margin: 0; top: 12px; border-radius: 12px; overflow: hidden; background: transparent; padding: 0; }
+  .xstage { border-radius: 12px; padding: 18px 14px 22px; min-height: min(420px, calc(100vh - 170px)); }
+  .bar { padding: 8px 2px 0; }
+  .stagewrap.full .xstage { border-radius: 0; }
+}
+[hidden] { display: none !important; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@3.0.3/dist/jspdf.umd.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.6.0/dist/svg2pdf.umd.min.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Yantra Colour Studio</h1>
+  <nav class="tabs" aria-label="Screens">
+    <button type="button" class="tab" data-view="studio">Studio</button>
+    <button type="button" class="tab" data-view="export">Export</button>
+    <button type="button" class="tab" data-view="calibrate" id="calTab" hidden>Calibrate</button>
+  </nav>
+  <div id="studioView" style="display:grid; gap:14px;">
+
+  <div class="stick">
+    <div class="pair">
+      <div class="yantra" id="posBox"><span class="cap">Gaze at</span></div>
+      <div class="yantra" id="invBox"><span class="cap" id="invCap">Inverse</span></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <section class="panel" aria-label="Colour picker">
+      <div class="seg" role="group" aria-label="Which colour the picker sets">
+        <button type="button" data-pick="gaze" aria-pressed="true">Pick gaze colour</button>
+        <button type="button" data-pick="after" aria-pressed="false">Pick after-image colour</button>
+      </div>
+      <div class="current">
+        <span class="sw" id="curSw"></span><span class="sw inv" id="curInvSw" title="Inverse"></span>
+        <div>
+          <div class="name" id="curName">–</div>
+          <div class="codes" id="curCodes"></div>
+        </div>
+        <label style="margin-left:auto;" for="hexIn" class="row"><span class="codes">Hex</span><input type="text" id="hexIn" maxlength="7" spellcheck="false" autocomplete="off"></label>
+      </div>
+      <div class="status warn" id="reachNote" role="status"></div>
+      <div class="sv" id="sv" tabindex="0" aria-label="Saturation and brightness: drag, or use arrow keys"><div class="thumb" id="svThumb"></div></div>
+      <div class="hue" id="hue" tabindex="0" aria-label="Hue: drag, or use arrow keys"><div class="thumb" id="hueThumb"></div></div>
+      <div class="fine">
+        <span>Hue</span><input type="range" id="rH" min="0" max="359"><output id="oH"></output>
+        <span>Saturation</span><input type="range" id="rS" min="0" max="100"><output id="oS"></output>
+        <span>Brightness</span><input type="range" id="rV" min="0" max="100"><output id="oV"></output>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Parts">
+      <h2>Parts: tap one here or on either yantra</h2>
+      <div class="row" style="margin-bottom:8px;"><button type="button" class="btn ghost small" id="syncBtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Sync</button><span class="small" id="syncNote" role="status"></span></div>
+      <div class="parts" id="parts"></div>
+      <div class="row">
+        <button type="button" class="btn ghost small" id="invPartBtn">Use the inverse for this part</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="After-image model" style="grid-column: 1 / -1;">
+      <h2>Right-hand yantra</h2>
+      <div class="row">
+        <div class="seg" role="group" aria-label="What the right-hand yantra shows">
+          <button type="button" data-model="inverse" aria-pressed="true">Exact inverse</button>
+          <button type="button" data-model="predicted" aria-pressed="false">Predicted after-image</button>
+        </div>
+      </div>
+      <div id="modelOpts" class="row" hidden>
+        <label class="row" for="adaptR" style="flex:1 1 240px; flex-wrap:nowrap;"><span class="small" style="white-space:nowrap;">Adaptation</span><input type="range" id="adaptR" min="20" max="95" step="5" value="95"><output id="adaptO" class="small">95%</output></label>
+        <label class="row" for="glowR" style="flex:1 1 240px; flex-wrap:nowrap;"><span class="small" style="white-space:nowrap;">Glow</span><input type="range" id="glowR" min="100" max="300" step="10" value="160"><output id="glowO" class="small">160%</output></label>
+        <label class="row small" id="calUseRow" hidden><input type="checkbox" id="calUseStudio"> Calibrated to my eyes</label>
+      </div>
+      <p class="note" id="modelNote" hidden>A cone-adaptation model, after Witzel (2025).</p>
+    </section>
+  </div>
+
+  <section class="panel" aria-label="Saved palettes">
+    <h2 id="saveHead" hidden>Save</h2>
+    <div class="row" id="saveRow" hidden>
+      <input type="text" id="palName" placeholder="Palette name" aria-label="Palette name" style="flex:1 1 200px;">
+      <button type="button" class="btn" id="saveNewBtn">Save as new</button>
+      <button type="button" class="btn ghost" id="updateBtn" disabled>Update</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+
+
+    <h2>Your saved palettes</h2>
+    <div class="plist" id="savedList"><div class="empty">Loading…</div></div>
+
+    <h2>Starter schemes</h2>
+    <div class="plist" id="presetList"><div class="empty">Loading…</div></div>
+  </section>
+
+  <p class="note">The right-hand yantra shows either the exact RGB inverse of the left or a predicted after-image; Export uses whichever it is showing. Saved palettes are kept in this browser only.</p>
+  </div>
+
+  <div id="viewerView" class="export" hidden>
+    <div class="stagewrap" id="xWrap">
+      <section class="xstage" id="xStage" aria-label="Preview">
+        <div class="dots" id="xDots" aria-hidden="true"><span></span><span></span></div>
+        <div class="imgs" id="xImgs"></div>
+      </section>
+      <div class="bar" id="xBar">
+        <button type="button" class="ctl" id="playBtn" aria-label="Pause preview"></button>
+        <div class="track" id="xTrack" aria-hidden="true"><i></i></div>
+        <p class="xhint" id="xHint"></p>
+        <button type="button" class="ctl" id="fullBtn" aria-label="View full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <button type="button" class="ctl closefs" id="closeFs" aria-label="Close full screen" hidden>✕</button>
+    </div>
+
+    <section class="panel choices" aria-label="Export">
+      <div class="f"><span class="lab" id="lFormat">Export as</span>
+        <div class="seg" role="group" aria-labelledby="lFormat" data-x="format">
+          <button type="button" data-v="pdf">PDF</button><button type="button" data-v="img">Image</button><button type="button" data-v="anim">Animation</button>
+        </div></div>
+      <div class="f"><span class="lab" id="lCont">Colours</span>
+        <div class="seg" role="group" aria-labelledby="lCont" data-x="content">
+          <button type="button" data-v="gaze">Gaze</button><button type="button" data-v="after" id="xAfterLabel">Inverse</button><button type="button" data-v="both" id="xBothBtn">Both</button>
+        </div></div>
+      <div class="f"><span class="lab" id="lView">View</span>
+        <div class="seg" role="group" aria-labelledby="lView" data-x="view">
+          <button type="button" data-v="flat">Flat</button><button type="button" data-v="3d">3D pair</button>
+        </div></div>
+
+      <div class="xsub" id="sub3d">
+        <div class="f"><span class="lab" id="lMeth">Free-view</span>
+          <div class="seg" role="group" aria-labelledby="lMeth" data-x="method">
+            <button type="button" data-v="cross">Cross-eyed</button><button type="button" data-v="parallel">Parallel</button>
+          </div></div>
+        <div class="f" id="rowDepth"><label class="lab" for="depthR">Depth</label>
+          <div class="range"><input type="range" id="depthR" min="-200" max="200" step="5" value="100"><output id="depthO">100%</output></div></div>
+      </div>
+
+      <div class="xsub">
+        <div class="f"><label class="lab" for="xSeq">Sequence</label>
+          <div class="inl"><select id="xSeq">
+            <option value="none">None: finished yantra</option>
+            <option value="evo">Evolution: centre outward</option>
+            <option value="invo">Involution: outside inward</option>
+            <option value="tri">Triangles: largest first</option>
+            <option value="triRev">Triangles: smallest first</option>
+            <option value="glide">Depth glide (3D)</option>
+          </select></div></div>
+        <div class="f" id="rowPages"><span class="lab" id="lPages">Pages</span>
+          <div class="seg" role="group" aria-labelledby="lPages" data-x="pages">
+            <button type="button" data-v="one">One stage</button><button type="button" data-v="all">Whole sequence</button>
+          </div></div>
+        <div class="f" id="rowFit"><span class="lab" id="lFit">Scale</span>
+          <div class="seg" role="group" aria-labelledby="lFit" data-x="fit">
+            <button type="button" data-v="same">Same as whole</button><button type="button" data-v="shown">Fit shown part</button>
+          </div></div>
+        <div class="f" id="rowStage"><span class="lab" id="lStage">Stage</span>
+          <div class="inl"><span class="step" role="group" aria-labelledby="lStage"><button type="button" data-stage="-1" aria-label="Previous stage">‹</button><output id="stageO">1 of 10</output><button type="button" data-stage="1" aria-label="Next stage">›</button></span></div></div>
+        <div class="f" id="rowFrom"><label class="lab" for="fromR">From</label>
+          <div class="range"><input type="range" id="fromR" min="-200" max="200" step="5" value="-100"><output id="fromO">−100%</output></div></div>
+        <div class="f" id="rowTo"><label class="lab" for="toR">To</label>
+          <div class="range"><input type="range" id="toR" min="-200" max="200" step="5" value="150"><output id="toO">150%</output></div></div>
+        <div class="f" id="rowSecs"><span class="lab" id="lSecs">Build</span>
+          <div class="inl"><span class="step" role="group" aria-labelledby="lSecs"><button type="button" data-secs="-1" aria-label="Shorter">−</button><output id="secsO">6 s</output><button type="button" data-secs="1" aria-label="Longer">+</button></span></div></div>
+      </div>
+
+      <div class="xsub" id="subImg">
+        <div class="f"><span class="lab" id="lType">File type</span>
+          <div class="seg" role="group" aria-labelledby="lType" data-x="imgType">
+            <button type="button" data-v="webp">WebP</button><button type="button" data-v="png">PNG</button><button type="button" data-v="svg">SVG</button>
+          </div></div>
+        <div class="f" id="rowSize"><span class="lab" id="lSize">Size</span>
+          <div class="seg" role="group" aria-labelledby="lSize" data-x="size">
+            <button type="button" data-v="2k">2K</button><button type="button" data-v="4k">4K</button><button type="button" data-v="8k">8K</button>
+          </div></div>
+      </div>
+
+      <div class="xsub" id="subPdf">
+        <div class="f"><span class="lab">Page</span><div class="info"><span class="pageg" id="pageGlyph"></span><span id="pageInfo"></span></div></div>
+      </div>
+
+      <button type="button" class="btn go" id="goBtn"><b id="goMain">Download</b><span id="goSub"></span></button>
+      <p class="below" id="xNote" role="status"></p>
+    </section>
+  </div>
+
+  <div id="calView" class="calview" hidden>
+    <section class="panel" aria-label="Calibrate">
+      <h2>Calibrate the after-image model to your eyes</h2>
+      <p class="note">Each trial shows a triangle in one colour with a dot in the centre. Gaze at the dot. When you close your eyes, tap anywhere. A second later a grid of colours near the predicted after-image appears: when you open your eyes, tap the closest. "None of these" shows every colour; Back if you didn't see it clearly.</p>
+      <div class="row">
+        <div class="seg" role="group" aria-label="Colours to test">
+          <button type="button" data-calset="std" aria-pressed="true">12 standard hues</button>
+          <button type="button" data-calset="pal" aria-pressed="false">My palette's triangles</button>
+        </div>
+        <div class="seg" role="group" aria-label="Background">
+          <button type="button" data-calbg="#FFFFFF">White</button>
+          <button type="button" data-calbg="#000000">Black</button>
+          <button type="button" data-calbg="#808080">Grey</button>
+        </div>
+        <button type="button" class="btn" id="calStart">Start</button>
+      </div>
+    </section>
+    <section class="panel" aria-label="Calibration results">
+      <h2>Results</h2>
+      <p class="note" id="calSummary"></p>
+      <label class="row small" id="calUseRow2"><input type="checkbox" id="calUse"> Use my calibration for predicted after-images</label>
+      <div class="caltrials" id="calTrials"></div>
+      <div class="row"><button type="button" class="btn ghost" id="calClear">Delete all trials</button></div>
+    </section>
+  </div>
+</main>
+<div id="calOverlay" class="calov" hidden></div>
+
+<script>
+// Standalone build: the page was written for Claude's artifact runtime (window.claude.use).
+// Here a small stand-in keeps saved palettes in this browser's localStorage, and there is no
+// platform download prompt or owner check, so downloads are ordinary browser downloads.
+window.__standalone = true;
+(function () {
+  const KEY = "yantra-standalone-db-1";
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } };
+  const write = (all) => {
+    try { localStorage.setItem(KEY, JSON.stringify(all)); }
+    catch (e) { const err = new Error("This browser's storage is full."); err.code = "quota_exceeded"; throw err; }
+  };
+  const listeners = {};
+  const snapshot = (coll) => {
+    const docs = Object.entries(read()[coll] || {}).map(([id, d]) => ({ id, exists: true, data: () => d }));
+    return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false, hasPendingWrites: false }, docChanges: () => [] };
+  };
+  const notify = (coll) => (listeners[coll] || []).forEach(f => { try { f(snapshot(coll)); } catch (e) {} });
+  const change = (coll, id, fn) => { const all = read(); all[coll] = all[coll] || {}; fn(all[coll], id); write(all); notify(coll); };
+  const db = {
+    collection: (coll) => ({
+      onSnapshot: (f) => { (listeners[coll] = listeners[coll] || []).push(f); setTimeout(() => f(snapshot(coll)), 0); return () => { listeners[coll] = listeners[coll].filter(g => g !== f); }; },
+      doc: (id) => ({
+        set: async (d) => change(coll, id, (c) => { c[id] = JSON.parse(JSON.stringify(d)); }),
+        update: async (d) => change(coll, id, (c) => { c[id] = { ...(c[id] || {}), ...JSON.parse(JSON.stringify(d)) }; }),
+        delete: async () => change(coll, id, (c) => { delete c[id]; })
+      })
+    })
+  };
+  // another tab saving palettes updates this one too
+  addEventListener("storage", (e) => { if (e.key === KEY) Object.keys(listeners).forEach(notify); });
+  window.claude = { use: async (name) => (name === "db" ? db : null) };
+})();
+</script>
+<script>
+(async function () {
+  const PARTS = [
+    ["page", "Page (outside)"], ["bh_outer", "Square: outer line"], ["bh_mid", "Square: middle line"],
+    ["bh_inner", "Square: inner line"], ["bh_stroke", "Square: dividing lines"], ["field", "Square: field"],
+    ["ring_outer", "Outer thin ring"], ["ring_inner", "Ring band"], ["band16", "Behind 16 petals"],
+    ["petal16", "16 petals"], ["band8", "Behind 8 petals"], ["petal8", "8 petals"], ["inner", "Inner field"],
+    ["line", "Outlines (circles, petals)"], ["t14", "14 triangles"], ["t10o", "Outer 10 triangles"],
+    ["t10i", "Inner 10 triangles"], ["t8", "8 triangles"], ["t1", "Central triangle"], ["bindu", "Bindu"]
+  ];
+  const LABEL = Object.fromEntries(PARTS);
+  // the starting palette for a first visit: the "Contrasting Rings" starter
+  const DEFAULT = {"page":"#FFFFFF","bh_outer":"#AA9D5A","bh_mid":"#F5F848","bh_inner":"#F5F848","bh_stroke":"#8F8450","field":"#3CC46E","ring_outer":"#D0DCEE","ring_inner":"#AA9D5A","band16":"#8B8045","petal16":"#FCFC45","band8":"#F5FFCC","petal8":"#E04B47","inner":"#F5FFCC","line":"#8F8450","t14":"#15C98F","t10o":"#C33B91","t10i":"#7A7B9D","t8":"#C5A450","t1":"#00CBA2","bindu":"#000000"};
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- colour maths ----------
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const norm = (v) => { let s = String(v || "").trim().replace(/^#/, "").toUpperCase(); if (/^[0-9A-F]{3}$/.test(s)) s = s.split("").map(c => c + c).join(""); return /^[0-9A-F]{6}$/.test(s) ? "#" + s : null; };
+  const rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const hex = (a) => "#" + a.map(x => clamp(Math.round(x), 0, 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+  const inv = (h) => hex(rgb(h).map(x => 255 - x));
+  const hsv2hex = (h, s, v) => { const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return hex([f(5) * 255, f(3) * 255, f(1) * 255]); };
+  const hex2hsv = (hx) => { const [r, g, b] = rgb(hx).map(x => x / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return { h, s: mx ? d / mx : 0, v: mx }; };
+  // OKLab (perceptual) helpers: for gamut mapping and "how close" comparisons
+  const lin1 = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  function lin2ok([r, g, b]) {
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  }
+  function ok2lin([L, a, b]) {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+  }
+  const hexOk = (h) => lin2ok(rgb(h).map(x => lin1(x / 255)));
+  const okDist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  const hexDist = (h1, h2) => okDist(hexOk(h1), hexOk(h2));
+  const cleanColors = (c) => { const out = {}; for (const [k] of PARTS) out[k] = norm(c && c[k]) || DEFAULT[k]; return out; };
+
+  // ---------- state ----------
+  let colors = { ...DEFAULT };
+  let sel = "t1";
+  let hsv = hex2hsv(colors[sel]);
+  let loaded = null; // {id, name, colors} of a saved palette
+  // sync families: part -> family number; parts in a family always share one colour
+  let links = {};
+  const cleanLinks = (l) => { const out = {}; if (l && typeof l === "object") for (const [k] of PARTS) if (Number.isInteger(l[k]) && l[k] > 0) out[k] = l[k]; return out; };
+  try { const s = JSON.parse(localStorage.getItem("yantra-studio") || "null"); if (s && s.colors) { colors = cleanColors(s.colors); links = cleanLinks(s.links); if (LABEL[s.sel]) sel = s.sel; hsv = hex2hsv(colors[sel]); } } catch (e) {}
+  const saveLocal = () => { try { localStorage.setItem("yantra-studio", JSON.stringify({ colors, sel, links })); } catch (e) {} };
+
+  // ---------- yantra SVGs ----------
+  const posBox = $("posBox"), invBox = $("invBox");
+  let templateText = "";
+  try {
+    const txt = await (await fetch("yantra.svg")).text();
+    templateText = txt;
+    for (const box of [posBox, invBox]) {
+      const holder = document.createElement("div");
+      holder.innerHTML = txt.replace(/\sid="[^"]*"/g, "");
+      const svg = holder.querySelector("svg");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", box === posBox ? "Yantra, colours you gaze at" : "Yantra, inverse colours");
+      box.insertBefore(svg, box.firstChild);
+      svg.addEventListener("click", (e) => { const p = e.target.closest("[data-part]"); if (p) select(p.getAttribute("data-part"), true); });
+      if (box === invBox) { const bl = svg.cloneNode(true); bl.classList.add("bloom"); bl.setAttribute("aria-hidden", "true"); bl.removeAttribute("role"); bl.removeAttribute("aria-label"); box.insertBefore(bl, svg.nextSibling); }
+    }
+  } catch (e) {
+    posBox.insertAdjacentHTML("beforeend", '<p class="note" style="padding:12px;color:#222">The yantra drawing could not be loaded. Reload the page to try again.</p>');
+  }
+
+  // ---------- parts list ----------
+  const partsEl = $("parts");
+  for (const [k, label] of PARTS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "part"; b.dataset.part = k;
+    b.innerHTML = '<i></i><i class="inv"></i><span>' + label + '</span><span class="link"></span>';
+    b.addEventListener("click", () => select(k, true));
+    partsEl.appendChild(b);
+  }
+
+  // file-name tag for the right-hand yantra, e.g. "predicted-closed-eyes-95" or "inverse"
+  const rightTag = () => { try { return rightTagFn ? rightTagFn() : "inverse"; } catch (e) { return "inverse"; } };
+  let rightTagFn = null, bloomFor = null;
+  let rightPal = null;   // set once the after-image model is ready
+  const right = () => (rightPal ? rightPal() : Object.fromEntries(PARTS.map(([k]) => [k, inv(colors[k])])));
+  function applyVars() {
+    const r = right();
+    for (const [k] of PARTS) {
+      posBox.style.setProperty("--c-" + k, colors[k]);
+      invBox.style.setProperty("--c-" + k, r[k]);
+    }
+    partsEl.querySelectorAll(".part").forEach(b => {
+      const k = b.dataset.part, is = b.querySelectorAll("i");
+      is[0].style.background = colors[k]; is[1].style.background = r[k];
+      b.setAttribute("aria-pressed", k === sel ? "true" : "false");
+    });
+  }
+  function paintPicker(fromInput) {
+    const h = colors[sel], hi = right()[sel], shown = pickAfter ? hi : h;
+    $("curSw").style.background = h; $("curInvSw").style.background = hi;
+    paintSync();
+    $("curCodes").textContent = "gaze " + h + "  →  after " + hi;
+    let note = "";
+    if (pickAfter && wanted && hexDist(wanted, hi) > 0.07) note = "Not reachable exactly: " + wanted + " asked for, closest is " + hi + ". Shaded areas can't be reached.";
+    $("reachNote").textContent = note;
+    $("reachNote").style.minHeight = pickAfter && reachSamples && reachSamples() ? "2.6em" : "";   // keep the square still when the note comes and goes
+    drawReach();
+    $("sv").style.background = "linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, " + hsv2hex(hsv.h, 1, 1) + ")";
+    $("svThumb").style.left = (hsv.s * 100) + "%"; $("svThumb").style.top = ((1 - hsv.v) * 100) + "%"; $("svThumb").style.background = shown;
+    $("hueThumb").style.left = (hsv.h / 360 * 100) + "%"; $("hueThumb").style.background = hsv2hex(hsv.h, 1, 1);
+    $("rH").value = Math.round(hsv.h) % 360; $("rS").value = Math.round(hsv.s * 100); $("rV").value = Math.round(hsv.v * 100);
+    $("oH").textContent = Math.round(hsv.h) % 360 + "°"; $("oS").textContent = Math.round(hsv.s * 100) + "%"; $("oV").textContent = Math.round(hsv.v * 100) + "%";
+    if (!fromInput) { $("hexIn").value = shown; $("hexIn").setAttribute("aria-invalid", "false"); }
+  }
+  let pickAfter = false, solveAfter = null;
+  const shownHex = () => (pickAfter ? right()[sel] : colors[sel]);
+  function syncHsv() { const p = hex2hsv(shownHex()); hsv = { h: (p.s > 0 && p.v > 0) ? p.h : hsv.h, s: p.s, v: p.v }; }
+  let saveLocalT = null;
+  function changed(fromInput) {
+    applyVars(); paintPicker(fromInput); markDirty();
+    clearTimeout(saveLocalT);
+    saveLocalT = setTimeout(saveLocal, 300);
+  }
+  function select(k, flash) {
+    if (syncMode) { toggleSync(k); return; }
+    sel = k; syncHsv(); applyVars(); paintPicker();
+    saveLocal();
+    if (flash) document.querySelectorAll('.yantra [data-part="' + k + '"]').forEach(el => { el.classList.remove("flash"); void el.getBBox; requestAnimationFrame(() => el.classList.add("flash")); setTimeout(() => el.classList.remove("flash"), 800); });
+  }
+  let wanted = null;   // after-image colour asked for in reverse lookup
+  function put(hexColour) {
+    if (pickAfter && solveAfter) { wanted = hexColour; colors[sel] = solveAfter(sel, hexColour); }
+    else { wanted = null; colors[sel] = hexColour; }
+    spread(sel);
+  }
+  // copy a part's colour to the rest of its sync family
+  function spread(k) { const f = links[k]; if (f) for (const [p] of PARTS) if (links[p] === f) colors[p] = colors[k]; }
+  const familyOf = (f) => PARTS.map(([p]) => p).filter(p => links[p] === f);
+  // drop families left with a single member (numbers of the others stay as they are)
+  function tidyLinks() {
+    const count = {}; for (const p in links) count[links[p]] = (count[links[p]] || 0) + 1;
+    for (const p in links) if (count[links[p]] < 2) delete links[p];
+  }
+  let syncMode = false, syncFam = 0;
+  function startSync() {
+    syncMode = true;
+    if (links[sel]) syncFam = links[sel];
+    else { const used = new Set(Object.values(links)); syncFam = 1; while (used.has(syncFam)) syncFam++; }   // smallest free number
+    links[sel] = syncFam;
+    paintSync();
+  }
+  function endSync() {
+    if (!syncMode) return;
+    syncMode = false; tidyLinks(); saveLocal(); markDirty(); paintSync();
+  }
+  function toggleSync(k) {
+    if (k === sel) return;
+    if (links[k] === syncFam) delete links[k];
+    else { links[k] = syncFam; colors[k] = colors[sel]; }
+    changed(); paintSync();
+  }
+  const CHAIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  function paintSync() {
+    $("syncBtn").setAttribute("aria-pressed", syncMode ? "true" : "false");
+    $("syncNote").textContent = syncMode ? "Tap the parts to sync with " + LABEL[sel] + ". Tap Sync again, or anywhere else, to finish." : "";
+    partsEl.querySelectorAll(".part").forEach(b => {
+      const k = b.dataset.part, f = links[k], l = b.querySelector(".link");
+      l.innerHTML = f ? CHAIN + "<b>" + f + "</b>" : "";
+      l.title = f ? "Sync family " + f : "";
+      b.classList.toggle("syncing", syncMode && f === syncFam);
+    });
+    const f = links[sel], cn = $("curName");
+    cn.innerHTML = ""; cn.append(LABEL[sel]);
+    if (f && !(syncMode && familyOf(f).length < 2)) { const l = document.createElement("span"); l.className = "link"; l.style.marginLeft = "8px"; l.innerHTML = CHAIN + "<b>" + f + "</b>"; l.title = "Sync family " + f; cn.appendChild(l); }
+    document.querySelectorAll(".yantra").forEach(y => y.classList.toggle("syncmode", syncMode));
+    document.querySelectorAll(".yantra [data-part]").forEach(el => el.classList.toggle("ingroup", syncMode && links[el.getAttribute("data-part")] === syncFam));
+  }
+  $("syncBtn").addEventListener("click", () => { syncMode ? endSync() : startSync(); });
+  // a click anywhere that isn't a part (or the Sync button) ends sync mode
+  document.addEventListener("click", (e) => { if (syncMode && !e.target.closest("#syncBtn, .part, .yantra [data-part]")) endSync(); });
+  // slide along the wall: try the straight path and the two axis-by-axis paths, keep whichever ends nearest the pointer
+  function slide(from, to) {
+    const cands = [wall(from, to)];
+    if (Math.round(from.h) === Math.round(to.h)) {
+      const a = wall(from, { ...from, s: to.s }); cands.push(wall(a, { ...a, v: to.v }));
+      const b = wall(from, { ...from, v: to.v }); cands.push(wall(b, { ...b, s: to.s }));
+    }
+    const d = (p) => (p.h - to.h) ** 2 / 3600 + (p.s - to.s) ** 2 + (p.v - to.v) ** 2;
+    return cands.reduce((x, y) => (d(y) < d(x) ? y : x));
+  }
+  function setHSV(h, s, v) { hsv = slide(hsv, { h: (h + 360) % 360, s: clamp(s, 0, 1), v: clamp(v, 0, 1) }); put(hsv2hex(hsv.h, hsv.s, hsv.v)); changed(); }
+  function setHex(hx, fromInput) { const n = norm(hx); if (!n) return false; const p = hex2hsv(n); hsv = { h: (p.s > 0 && p.v > 0) ? p.h : hsv.h, s: p.s, v: p.v }; put(n); changed(fromInput); return true; }
+
+  // ---------- picker input ----------
+  function drag(el, onMove) {
+    const handle = (e) => { const r = el.getBoundingClientRect(); onMove(clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)); };
+    el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); handle(e); e.preventDefault(); });
+    el.addEventListener("pointermove", (e) => { if (el.hasPointerCapture(e.pointerId)) handle(e); });
+    el.addEventListener("pointerup", snapToReached);
+    el.addEventListener("pointercancel", snapToReached);
+  }
+  // after a reverse-lookup pick, move the picker to the colour actually reached, so picker and swatch agree
+  function snapToReached() {
+    if (!pickAfter || !wanted) return;
+    const hi = right()[sel];
+    if (hexDist(wanted, hi) <= 0.03 || !shaded(hsv.h, hsv.s, hsv.v)) return;   // reachable spot: leave the picker where it is
+    const p = hex2hsv(hi); hsv = { h: (p.s > 0 && p.v > 0) ? p.h : hsv.h, s: p.s, v: p.v };
+    paintPicker();
+  }
+  // shade the parts of the square whose after-image colour can't be reached
+  let reachSamples = null;   // set by the model: () => array of OKLab after-image colours reachable for the selected part, or null
+  const reachCv = document.createElement("canvas"); reachCv.className = "reach"; $("sv").prepend(reachCv);
+  const RW = 36, RH = 24, R2 = 0.0025;   // shading grid, and squared OKLab distance that counts as reachable
+  const nearSample = (pts, o) => { for (const p of pts) if ((p[0] - o[0]) ** 2 + (p[1] - o[1]) ** 2 + (p[2] - o[2]) ** 2 < R2) return true; return false; };
+  let maskCache = null;
+  function maskFor(h) {   // shaded cells of the square at hue h (isolated cells dropped: gaps between samples, not real limits)
+    const pts = pickAfter && reachSamples ? reachSamples() : null;
+    if (!pts) return null;
+    if (maskCache && maskCache.pts === pts && maskCache.h === Math.round(h)) return maskCache.m;
+    const out = new Uint8Array(RW * RH), m = new Uint8Array(RW * RH);
+    for (let i = 0; i < RW; i++) for (let j = 0; j < RH; j++) out[i * RH + j] = nearSample(pts, hexOk(hsv2hex(h, (i + 0.5) / RW, 1 - (j + 0.5) / RH))) ? 0 : 1;
+    const at = (i, j) => (i < 0 || j < 0 || i >= RW || j >= RH) ? 1 : out[i * RH + j];
+    for (let i = 0; i < RW; i++) for (let j = 0; j < RH; j++)
+      m[i * RH + j] = out[i * RH + j] && at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1) >= 2 ? 1 : 0;
+    maskCache = { pts, h: Math.round(h), m };
+    return m;
+  }
+  // is (h, s, v) in a shaded (unreachable) spot? same hue as shown: the drawn mask; other hues: a direct test
+  function shaded(h, s, v) {
+    if (Math.round(h) === Math.round(hsv.h)) {
+      const m = maskFor(h); if (!m) return false;
+      return !!m[clamp(Math.floor(s * RW), 0, RW - 1) * RH + clamp(Math.floor((1 - v) * RH), 0, RH - 1)];
+    }
+    const pts = pickAfter && reachSamples ? reachSamples() : null;
+    return pts ? !nearSample(pts, hexOk(hsv2hex(h, s, v))) : false;
+  }
+  // moving into a shaded area stops at its edge (a wall), instead of jumping in and snapping back
+  function wall(from, to) {
+    if (!pickAfter || !shaded(to.h, to.s, to.v) || shaded(from.h, from.s, from.v)) return to;
+    const mix = (t) => ({ h: from.h + t * (to.h - from.h), s: from.s + t * (to.s - from.s), v: from.v + t * (to.v - from.v) });
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 14; i++) { const t = (lo + hi) / 2; const p = mix(t); if (shaded(p.h, p.s, p.v)) hi = t; else lo = t; }
+    return mix(lo);
+  }
+  function drawReach() {
+    const ctx = reachCv.getContext("2d"), m = maskFor(hsv.h);
+    if (reachCv.dataset.drawn === (m ? "m" + Math.round(hsv.h) : "none") && reachCv._m === m) return;
+    reachCv.dataset.drawn = m ? "m" + Math.round(hsv.h) : "none"; reachCv._m = m;
+    reachCv.width = RW * 8; reachCv.height = RH * 8; ctx.clearRect(0, 0, reachCv.width, reachCv.height);
+    if (!m) return;
+    ctx.fillStyle = "rgba(110,110,110,0.78)";
+    for (let i = 0; i < RW; i++) for (let j = 0; j < RH; j++) if (m[i * RH + j]) ctx.fillRect(i * 8, j * 8, 8, 8);
+  }
+  drag($("sv"), (x, y) => setHSV(hsv.h, x, 1 - y));
+  drag($("hue"), (x) => setHSV(x * 360, hsv.s, hsv.v));
+  $("sv").addEventListener("keydown", (e) => { const st = e.shiftKey ? .1 : .01, m = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, st], ArrowDown: [0, -st] }[e.key]; if (m) { e.preventDefault(); setHSV(hsv.h, hsv.s + m[0], hsv.v + m[1]); } });
+  $("hue").addEventListener("keydown", (e) => { const st = e.shiftKey ? 10 : 1, d = { ArrowLeft: -st, ArrowDown: -st, ArrowRight: st, ArrowUp: st }[e.key]; if (d) { e.preventDefault(); setHSV(hsv.h + d, hsv.s, hsv.v); } });
+  $("rH").addEventListener("input", (e) => setHSV(+e.target.value, hsv.s, hsv.v));
+  $("rS").addEventListener("input", (e) => setHSV(hsv.h, e.target.value / 100, hsv.v));
+  $("rV").addEventListener("input", (e) => setHSV(hsv.h, hsv.s, e.target.value / 100));
+  $("hexIn").addEventListener("input", (e) => { const ok = setHex(e.target.value, true); e.target.setAttribute("aria-invalid", ok ? "false" : "true"); });
+  $("hexIn").addEventListener("blur", () => { paintPicker(); snapToReached(); });
+  ["rH", "rS", "rV"].forEach(id => $(id).addEventListener("change", snapToReached));
+  $("invPartBtn").addEventListener("click", () => setHex(inv(colors[sel])));
+
+  applyVars(); paintPicker();
+
+  // ---------- predicted after-image (cone adaptation, after Witzel 2025) ----------
+  let AREAS = null;
+  try { AREAS = await (await fetch("areas.json")).json(); } catch (e) { AREAS = null; }
+  const RGB2XYZ = [[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]];
+  const HPE = [[0.4002, 0.7076, -0.0808], [-0.2263, 1.1653, 0.0457], [0, 0, 0.9182]];
+  const mul = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, x, k) => s + x * B[k][j], 0)));
+  const mv = (A, v) => A.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+  const inv3 = (m) => {
+    const [a, b, c] = m[0], [d, e, f] = m[1], [g, h, i] = m[2];
+    const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
+    return [[A / det, -(b * i - c * h) / det, (b * f - c * e) / det], [B / det, (a * i - c * g) / det, -(a * f - c * d) / det], [C / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
+  };
+  let RGB2LMS = mul(HPE, RGB2XYZ);
+  { const w = mv(RGB2LMS, [1, 1, 1]); RGB2LMS = RGB2LMS.map((r, i) => r.map(x => x / w[i])); }   // white = (1,1,1)
+  const LMS2RGB = inv3(RGB2LMS);
+  const toLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const toEnc = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const hexLin = (h) => rgb(h).map(x => toLin(x / 255));
+  const linHex = (v) => hex(v.map(c => 255 * toEnc(clamp(c, 0, 1))));
+  const LID_GROUND = "#24100C";   // closed lids in a lit room: very dark, warm red-brown from light through the lids
+  // always closed eyes (gaze with eyes open, then close them), with the rebound signal at 200%
+  const seenOn = "closed", strength = 2;
+  let model = "predicted", adapt = 0.95, glow = 1.6;   // glow: extra display brightness for after-images, which look self-luminous with the eyes closed
+  try { const m = JSON.parse(localStorage.getItem("yantra-model-2") || "null"); if (m) { model = m.model === "predicted" ? "predicted" : "inverse"; adapt = clamp(+m.adapt || 0.95, 0.2, 0.95); glow = clamp(+m.glow || 1.6, 1, 3); } } catch (e) {}
+  // personal calibration (Calibrate screen): fitted adaptation a and per-cone rebound weights k = [L, M, S]
+  const CAL_KEY = "yantra-calib-1", CAL_DEFAULT = { a: 0.95, k: [2, 2, 2] };
+  let calib = { trials: [], fit: null, use: false };
+  try { const c = JSON.parse(localStorage.getItem(CAL_KEY) || "null"); if (c && Array.isArray(c.trials)) calib = { trials: c.trials, fit: c.fit || null, use: !!c.use }; } catch (e) {}
+  const calOn = () => !!(calib.use && calib.fit);
+  const adaptNow = () => (calOn() ? calib.fit.a : adapt);
+  const bloomOpacity = () => (model === "predicted" ? clamp((glow - 1) * 0.45, 0, 0.9) : 0);
+  function sceneLMS(c) {
+    const lms = {}; let wsum = 0; const B = [0, 0, 0];
+    for (const [k] of PARTS) {
+      lms[k] = mv(RGB2LMS, hexLin(c[k]));
+      const w = AREAS && AREAS[k] != null ? AREAS[k] : 1 / PARTS.length;
+      wsum += w; for (let j = 0; j < 3; j++) B[j] += w * lms[k][j];
+    }
+    for (let j = 0; j < 3; j++) B[j] = Math.max(B[j] / wsum, 1e-4);
+    return { lms, B };
+  }
+  function viewing() {
+    // what the eye looks at afterwards, in cone terms: white, mid-grey, or closed lids in a lit room
+    const closed = seenOn === "closed";
+    const T = seenOn === "white" ? [1, 1, 1] : seenOn === "grey" ? [0.2158, 0.2158, 0.2158] : mv(RGB2LMS, hexLin(LID_GROUND));
+    const k = calOn() ? calib.fit.k : [strength, strength, strength];
+    return { closed, T, REF: k.map(x => 0.18 * x) };   // REF: size of the adapted cells' own rebound signal (closed eyes), per cone type
+  }
+  // raw predicted colour (linear RGB, may be outside the screen's range)
+  function rawLin(I, B, a, V) {
+    const g = [0, 1, 2].map(j => B[j] / ((1 - a) * B[j] + a * Math.max(I[j], 0)));   // sensitivity left by the gaze
+    const R = [0, 1, 2].map(j => V.T[j] * g[j] + (V.closed ? V.REF[j] * (g[j] - 1) : 0));
+    return mv(LMS2RGB, R);
+  }
+  const lumLin = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  // fixed exposure: set once from the strongest after-image at maximum adaptation, so nothing runs off the scale
+  // as the Adaptation slider moves, and vividness only grows with it
+  const A_MAX = 0.95, MIN_AREA = 0.01;
+  function exposure(c, V) {
+    if (calOn()) return Math.sqrt(glow);   // calibrated: absolute scale, as matched against on-screen swatches
+    // only parts big enough to matter set the scale (a tiny black bindu would otherwise dim everything),
+    // and no single part may dim the rest by more than half
+    const { lms, B } = sceneLMS(c);
+    let mY = 0;
+    for (const [k] of PARTS) if (!AREAS || AREAS[k] >= MIN_AREA) mY = Math.max(mY, lumLin(rawLin(lms[k], B, A_MAX, V)));
+    return (mY > 1 ? Math.max(1 / mY, 0.5) : 1) * Math.sqrt(glow);   // gentle: most of the glow comes from the bloom, so colours keep their saturation
+  }
+  // fit into the screen's range in OKLab: keep the hue, and trade chroma against lightness
+  // (project toward a mid lightness; Ottosson's adaptive method), so strong after-images stay vivid instead of washing out
+  const inGamut = (v) => v.every(x => x >= -1e-6 && x <= 1 + 1e-6);
+  function fitGamut(v) {
+    if (inGamut(v)) return v;
+    if (lumLin(v) >= 1.5) return [1, 1, 1];
+    const [L, a, b] = lin2ok(v), C = Math.hypot(a, b), Lc = clamp(L, 0, 1);
+    const al = 0.5, Ld = Lc - 0.5, e1 = 0.5 + Math.abs(Ld) + al * C;
+    const L0 = 0.5 * (1 + Math.sign(Ld) * (e1 - Math.sqrt(e1 * e1 - 2 * Math.abs(Ld))));
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 22; i++) { const t = (lo + hi) / 2; if (inGamut(ok2lin([L0 + t * (Lc - L0), t * a, t * b]))) lo = t; else hi = t; }
+    return ok2lin([L0 + lo * (Lc - L0), lo * a, lo * b]).map(x => clamp(x, 0, 1));
+  }
+  function predictAll(c) {
+    const V = viewing(), e = exposure(c, V), { lms, B } = sceneLMS(c), out = {};
+    for (const [k] of PARTS) out[k] = linHex(fitGamut(rawLin(lms[k], B, adaptNow(), V).map(x => x * e)));
+    return out;
+  }
+  // reverse lookup: which gaze colour for part k gives this after-image colour?
+  function solveGaze(k, targetHex) {
+    if (model !== "predicted") return inv(targetHex);
+    const V = viewing(), tLin = hexLin(targetHex), cand = { ...colors };
+    let I = mv(RGB2LMS, hexLin(cand[k]));
+    for (let it = 0; it < 16; it++) {
+      const e = exposure(cand, V), { B } = sceneLMS(cand);
+      const R = mv(RGB2LMS, tLin.map(x => x / e));
+      const g = R.map((r, j) => Math.max(V.closed ? (r + V.REF[j]) / (V.T[j] + V.REF[j]) : r / V.T[j], 1e-3));
+      const In = g.map((gj, j) => Math.max(B[j] * (1 / gj - (1 - adaptNow())) / adaptNow(), 0));
+      I = I.map((x, j) => 0.5 * x + 0.5 * In[j]);            // damped: the scene average depends on this part too
+      cand[k] = linHex(mv(LMS2RGB, I).map(x => clamp(x, 0, 1)));
+      I = mv(RGB2LMS, hexLin(cand[k]));                         // stay within colours that can be painted
+    }
+    // when the exact answer isn't paintable, search for the gaze colour whose after-image comes closest
+    const want = hexOk(targetHex);
+    const after = (hx) => { const c2 = { ...cand, [k]: hx }, e = exposure(c2, V), { lms, B } = sceneLMS(c2); return lin2ok(fitGamut(rawLin(lms[k], B, adaptNow(), V).map(x => x * e))); };
+    const dist = (hx) => okDist(after(hx), want);
+    let best = cand[k], bestD = dist(best);
+    if (bestD > 0.02) {
+      const step0 = 255 / 11;
+      for (let r = 0; r <= 255; r += step0) for (let g = 0; g <= 255; g += step0) for (let b = 0; b <= 255; b += step0) {
+        const hx = hex([r, g, b]), d = dist(hx); if (d < bestD) { bestD = d; best = hx; }
+      }
+      for (let step = 12; step >= 1; step = Math.floor(step / 2)) {   // refine around the best
+        let improved = true;
+        while (improved) {
+          improved = false;
+          const c0 = rgb(best);
+          for (const [dr, dg, db] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+            const hx = hex([c0[0] + dr * step, c0[1] + dg * step, c0[2] + db * step]), d = dist(hx);
+            if (d < bestD - 1e-4) { bestD = d; best = hx; improved = true; }
+          }
+        }
+      }
+    }
+    return best;
+  }
+  solveAfter = solveGaze;
+  // every after-image colour the selected part can reach (other parts held fixed), for shading the picker
+  let reachCache = { key: "", pts: null };
+  reachSamples = () => {
+    if (model !== "predicted") return null;
+    const key = [sel, seenOn, adaptNow(), calOn() ? JSON.stringify(calib.fit) : strength, glow, JSON.stringify({ ...colors, [sel]: "" })].join("|");
+    if (reachCache.key === key) return reachCache.pts;
+    const V = viewing(), N = 20, pts = [];
+    for (let r = 0; r < N; r++) for (let g = 0; g < N; g++) for (let b = 0; b < N; b++) {
+      const c2 = { ...colors, [sel]: hex([r, g, b].map(x => x * 255 / (N - 1))) }, e = exposure(c2, V), { lms, B } = sceneLMS(c2);
+      pts.push(lin2ok(fitGamut(rawLin(lms[sel], B, adaptNow(), V).map(x => x * e))));
+    }
+    reachCache = { key, pts };
+    return pts;
+  };
+  function rightPalette() { return model === "predicted" ? predictAll(colors) : Object.fromEntries(PARTS.map(([k]) => [k, inv(colors[k])])); }
+  function setModelUI() {
+    document.querySelectorAll("[data-model]").forEach(b => b.setAttribute("aria-pressed", b.dataset.model === model ? "true" : "false"));
+    $("modelOpts").hidden = model !== "predicted"; $("modelNote").hidden = model !== "predicted";
+    $("adaptR").value = Math.round(adaptNow() * 100); $("adaptO").textContent = Math.round(adaptNow() * 100) + "%";
+    $("adaptR").disabled = calOn();
+    $("calUseRow").hidden = !calib.fit; $("calUseStudio").checked = calOn();
+    $("glowR").value = Math.round(glow * 100); $("glowO").textContent = Math.round(glow * 100) + "%";
+    const bl = invBox.querySelector("svg.bloom"); if (bl) bl.style.opacity = bloomOpacity();
+    $("invCap").textContent = model === "predicted" ? "After-image" : "Inverse";
+    if (window.__exportRefresh) window.__exportRefresh();
+    $("curInvSw").title = model === "predicted" ? "Predicted after-image" : "Inverse";
+    try { localStorage.setItem("yantra-model-2", JSON.stringify({ model, adapt, glow })); } catch (e) {}
+  }
+  document.querySelectorAll("[data-model]").forEach(b => b.addEventListener("click", () => { model = b.dataset.model; setModelUI(); wanted = null; applyVars(); syncHsv(); paintPicker(); }));
+  $("adaptR").addEventListener("input", (e) => { adapt = e.target.value / 100; setModelUI(); wanted = null; applyVars(); syncHsv(); paintPicker(); });
+  $("glowR").addEventListener("input", (e) => { glow = e.target.value / 100; setModelUI(); wanted = null; applyVars(); syncHsv(); paintPicker(); });
+  rightPal = rightPalette;
+  rightTagFn = () => model === "predicted" ? "predicted-" + (seenOn === "closed" ? "closed-eyes" : seenOn) + "-" + (calOn() ? "cal" : Math.round(adapt * 100)) + (glow > 1 ? "-glow" + Math.round(glow * 100) : "") : "inverse";
+  bloomFor = () => bloomOpacity();
+  document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => {
+    pickAfter = b.dataset.pick === "after"; wanted = null;
+    document.querySelectorAll("[data-pick]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    syncHsv(); paintPicker();
+  }));
+  setModelUI(); applyVars(); paintPicker();
+
+  // ---------- database: saved palettes + starter schemes ----------
+  const status = (t, warn) => { $("status").textContent = t || ""; $("status").className = "status" + (warn ? " warn" : ""); };
+  let db = null;
+  try {
+    for (let i = 0; i < 30 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 100));
+    db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+  } catch (e) { db = null; }
+
+  let savedDocs = [], presetDocs = [];
+  function sameColors(a, b) { return PARTS.every(([k]) => (a[k] || "").toUpperCase() === (b[k] || "").toUpperCase()); }
+  function markDirty() {
+    const up = $("updateBtn");
+    if (loaded) { up.disabled = !db || (sameColors(colors, loaded.colors) && JSON.stringify(links) === JSON.stringify(loaded.links || {})); up.textContent = 'Update "' + loaded.name + '"'; }
+    else { up.disabled = true; up.textContent = "Update"; }
+  }
+  function strip(c) { return '<div class="strip" aria-hidden="true">' + PARTS.map(([k]) => '<i style="background:' + c[k] + '"></i>').join("") + PARTS.map(([k]) => '<i style="background:' + inv(c[k]) + '"></i>').join("") + "</div>"; }
+  const when = (iso) => { try { return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); } catch (e) { return ""; } };
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function renderLists() {
+    const sl = $("savedList");
+    if (!db) { sl.innerHTML = '<div class="empty">Saving isn\'t available in this view. Your colours are still remembered in this browser.</div>'; }
+    else if (!savedDocs.length) sl.innerHTML = '<div class="empty">Nothing saved yet. Name your palette above and choose Save as new.</div>';
+    else {
+      sl.innerHTML = "";
+      for (const d of savedDocs) {
+        const row = document.createElement("div");
+        row.className = "pal" + (loaded && loaded.id === d.id ? " loaded" : "");
+        row.innerHTML = strip(d.colors) + '<div class="meta"><b>' + esc(d.name) + "</b><span>" + esc(when(d.updatedAt)) + '</span></div><div class="acts"><button type="button" class="btn small">Load</button><button type="button" class="btn ghost small">Delete</button></div>';
+        const [lb, dbtn] = row.querySelectorAll("button");
+        lb.addEventListener("click", () => loadPalette(d, true));
+        let armed = false;
+        dbtn.addEventListener("click", async () => {
+          if (!armed) { armed = true; dbtn.textContent = "Tap again to delete"; setTimeout(() => { armed = false; dbtn.textContent = "Delete"; }, 3000); return; }
+          dbtn.disabled = true;
+          try { await db.collection("palettes").doc(d.id).delete(); if (loaded && loaded.id === d.id) { loaded = null; markDirty(); } status('Deleted "' + d.name + '".'); }
+          catch (e) { status("Couldn't delete: " + (e && e.message || "try again"), true); dbtn.disabled = false; }
+        });
+        sl.appendChild(row);
+      }
+    }
+    const pl = $("presetList");
+    if (!presetDocs.length) pl.innerHTML = '<div class="empty">No starter schemes yet.</div>';
+    else {
+      pl.innerHTML = "";
+      for (const d of presetDocs) {
+        const row = document.createElement("div");
+        row.className = "pal";
+        row.innerHTML = strip(d.colors) + '<div class="meta"><b>' + esc(d.name) + "</b><span>" + esc(d.note || "") + '</span></div><div class="acts"><button type="button" class="btn small">Load</button></div>';
+        row.querySelector("button").addEventListener("click", () => loadPalette(d, false));
+        pl.appendChild(row);
+      }
+    }
+  }
+  function loadPalette(d, isSaved) {
+    endSync();
+    colors = cleanColors(d.colors); links = cleanLinks(d.links); tidyLinks();
+    loaded = isSaved ? { id: d.id, name: d.name, colors: { ...colors }, links: { ...links } } : null;
+    if (isSaved) $("palName").value = d.name;
+    syncHsv();
+    changed(); renderLists();
+    status('Loaded "' + d.name + '".');
+  }
+  const toDoc = (snap) => { const x = structuredClone(snap.data() || {}); return { id: snap.id, name: x.name || snap.id, note: x.note || "", colors: cleanColors(x.colors), links: cleanLinks(x.links), updatedAt: x.updatedAt || x.createdAt || "" }; };
+
+  let dbPresets = [], filePresets = [];
+  // starter schemes come from presets.json only, in its order (the database's old presets are no longer shown)
+  function mergePresets() { presetDocs = filePresets.slice(); }
+  try {
+    const arr = await (await fetch("presets.json")).json();
+    filePresets = (Array.isArray(arr) ? arr : []).map(x => ({ id: String(x.id), name: x.name || x.id, note: x.note || "", colors: cleanColors(x.colors), links: cleanLinks(x.links), updatedAt: "" }));
+    mergePresets();
+  } catch (e) {}
+  if (db) {
+    let got = 0;
+    const slow = setTimeout(() => { if (got < 1) status("Can't reach the saved palettes yet. They'll appear when the connection returns.", true); }, 10000);
+    const done = () => { got++; if (got >= 1) { clearTimeout(slow); if ($("status").classList.contains("warn")) status(""); } };
+    let a = false, b = false;
+    db.collection("palettes").onSnapshot((snap) => {
+      savedDocs = snap.docs.filter(s => s.exists).map(toDoc).sort((x, y) => String(y.updatedAt).localeCompare(String(x.updatedAt)));
+      if (loaded) { const l = savedDocs.find(x => x.id === loaded.id); if (l) { loaded.colors = { ...l.colors }; loaded.links = { ...l.links }; } else loaded = null; markDirty(); }
+      renderLists(); if (!snap.metadata.fromCache && !a) { a = true; done(); }
+    }, (e) => { clearTimeout(slow); status("Saved palettes are unavailable: " + (e && e.message || e.code || "error"), true); });
+  }
+  renderLists(); markDirty();
+
+  // ---------- downloads ----------
+  // looked up in the background, so a viewer without it doesn't hold up the page
+  let downloads = null;
+  const downloadsReady = (async () => { try { downloads = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; } })();
+
+  function waitForLibs() {
+    return new Promise((resolve, reject) => {
+      let n = 0;
+      const tick = () => {
+        if (window.jspdf && window.jspdf.jsPDF && typeof window.jspdf.jsPDF.API.svg === "function") return resolve(window.jspdf.jsPDF);
+        if (++n > 100) return reject(new Error("The PDF library didn't load. Check your connection and try again."));
+        setTimeout(tick, 100);
+      };
+      tick();
+    });
+  }
+
+  const slugify = (s) => (s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "palette");
+  $("saveNewBtn").addEventListener("click", async () => {
+    if (!db) { status("Saving isn't available in this view.", true); return; }
+    const name = $("palName").value.trim();
+    if (!name) { status("Give the palette a name first.", true); $("palName").focus(); return; }
+    const id = slugify(name) + "-" + Date.now().toString(36);
+    const now = new Date().toISOString();
+    const body = { name, colors: { ...colors }, links: { ...links }, createdAt: now, updatedAt: now };
+    $("saveNewBtn").disabled = true;
+    try { await db.collection("palettes").doc(id).set(body); loaded = { id, name, colors: { ...colors }, links: { ...links } }; markDirty(); renderLists(); status('Saved "' + name + '".'); }
+    catch (e) { status(e && e.code === "quota_exceeded" ? "The database is full. Delete some palettes and try again." : "Couldn't save: " + (e && e.message || "try again"), true); }
+    $("saveNewBtn").disabled = false;
+  });
+  $("updateBtn").addEventListener("click", async () => {
+    if (!db || !loaded) return;
+    const name = $("palName").value.trim() || loaded.name;
+    $("updateBtn").disabled = true;
+    try { await db.collection("palettes").doc(loaded.id).update({ name, colors: { ...colors }, links: { ...links }, updatedAt: new Date().toISOString() }); loaded = { id: loaded.id, name, colors: { ...colors }, links: { ...links } }; markDirty(); status('Updated "' + name + '".'); }
+    catch (e) { status("Couldn't update: " + (e && e.message || "try again"), true); }
+    markDirty(); renderLists();
+  });
+  // ---------- 3D viewer (ziggurat stereo pair) ----------
+  const Z_GROUP = { bh_outer: 0, bh_mid: 0, bh_inner: 0, field: 0, ring_outer: 1, ring_inner: 1, band16: 1, band8: 1,
+    petal16: 2, inner: 3, petal8: 3, t14: 4, t10o: 5, t10i: 6, t8: 7, t1: 8, bindu: 9 };
+  let zig = null;
+  try { zig = await (await fetch("ziggurat.json")).json(); } catch (e) { zig = null; }
+  const tplElems = (templateText.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || []).map(str => {
+    const m = str.match(/data-part="([a-z0-9_]+)"/); return { part: m ? m[1] : null, str };
+  });
+  const tplRoot = (templateText.match(/<svg\b[^>]*>/) || ["<svg xmlns=\"http://www.w3.org/2000/svg\">"])[0];
+  // the nine great triangles (apex, base left, base right), widest first, and for each of the 43 small
+  // triangles the great triangle whose base its horizontal side lies on
+  const BIG = [[[1278.8, 1125.2], [782.9, 1779.0], [1774.6, 1779.0]], [[1278.8, 2155.1], [787.7, 1485.2], [1769.8, 1485.2]], [[1278.8, 1243.0], [935.7, 1910.1], [1621.9, 1910.1]], [[1278.8, 2024.2], [949.5, 1374.0], [1608.1, 1374.0]], [[1278.8, 1700.9], [1014.4, 1243.0], [1543.2, 1243.0]], [[1278.7, 1485.3], [1051.0, 2024.1], [1506.6, 2024.1]], [[1278.8, 1374.0], [1115.1, 1701.0], [1442.5, 1701.0]], [[1278.8, 1910.1], [1121.4, 1549.1], [1436.2, 1549.1]], [[1278.8, 1779.0], [1160.8, 1609.8], [1396.8, 1609.8]]];
+  const CELL_OWNER = [6, 6, 7, 7, 7, 8, 8, 1, 1, 7, 7, 0, 0, 6, 6, 6, 8, 1, 2, 3, 3, 0, 5, 5, 3, 3, 2, 2, 3, 4, 2, 2, 1, 1, 0, 0, 4, 4, 5, 1, 1, 0, 0];
+  const BIG_DOWN = BIG.map(t => t[0][1] > t[1][1]);
+  // downward first, then alternating; widest first or narrowest first
+  const bigOrder = (widestFirst) => {
+    const by = (down) => BIG.map((t, i) => i).filter(i => BIG_DOWN[i] === down).sort((a, b) => (BIG[b][2][0] - BIG[b][1][0]) - (BIG[a][2][0] - BIG[a][1][0]));
+    const D = by(true), U = by(false); if (!widestFirst) { D.reverse(); U.reverse(); }
+    const out = []; for (let i = 0; i < D.length; i++) { out.push(D[i]); if (U[i] != null) out.push(U[i]); } return out;
+  };
+  const LEVEL_PART = { 4: "t14", 5: "t10o", 6: "t10i", 7: "t8", 8: "t1" };
+  const CX = 1279, CY = 1640.71;   // centre of the yantra in template units
+  const PRINT_VB = "333.652 695.364 1890.696 1890.696";   // tight square around the yantra, for flat PDFs
+
+  // one yantra as SVG text. sign: −1/+1 for the two eyes of a stereo pair, 0 for flat.
+  // opts: depth (1 = 100%), hide ({groups, cells, plats}: a stage of a sequence), viewBox, noPage, outlines
+  function eyeSvg(pal, sign, size, opts) {
+    opts = opts || {};
+    const hide = opts.hide || null, d = opts.depth == null ? 1 : opts.depth;
+    const res = (t) => t.replace(/var\(--c-([a-z0-9_]+)\)/g, (m, k) => pal[k] || "#000000");
+    const groups = Array.from({ length: 10 }, () => []);
+    let page = "", ci = 0;
+    const cellLevel = [];
+    for (const e of tplElems) {
+      if (e.part === "page") { if (!opts.noPage) page = res(e.str); continue; }
+      const g = e.part in Z_GROUP ? Z_GROUP[e.part] : 1;   // unlabelled outline circles sit on the blue ground
+      let str = res(e.str);
+      if (/^t\d/.test(e.part || "")) { const c = ci++; cellLevel[c] = g; if (hide && hide.cells.has(c)) continue; str = str.replace("<path", '<path data-cell="' + c + '"'); }
+      groups[g].push(str);
+    }
+    if (!(hide && hide.plats)) zig.plateaus.forEach((dd, i) => groups[4 + i].unshift('<path data-plat="' + i + '" d="' + dd + '" style="fill:' + pal.inner + ';"/>'));
+    // great triangles: all of them (hidden, for an animation) or the ones a stage shows
+    const shownOutlines = hide && hide.outlines;
+    if (opts.outlines || shownOutlines) BIG.forEach((t, i) => {
+      if (shownOutlines && !shownOutlines.has(i)) return;
+      // drawn at the highest level among the small triangles along its base, in that level's colour
+      const lvl = Math.max(...CELL_OWNER.map((o, c) => (o === i ? cellLevel[c] : 4)));
+      const col = pal[LEVEL_PART[lvl]] || pal.line;
+      groups[lvl].push('<polygon data-outline="' + i + '" points="' + t.map(p => p.join(",")).join(" ") + '" pathLength="1" fill="none" stroke="' + col + '" stroke-width="12" stroke-linejoin="round" stroke-dasharray="1 1" stroke-dashoffset="0" opacity="' + (shownOutlines ? 1 : 0) + '"/>');
+    });
+    const root = tplRoot.replace(/viewBox="[^"]*"/, 'viewBox="' + (opts.viewBox || zig.viewBox) + '"').replace("<svg", '<svg width="' + size + '" height="' + size + '"');
+    const tx = (k) => (sign * zig.disparity[k] * d / 2).toFixed(3);
+    // seen straight from above: every level keeps its drawing order; depth only sets each level's horizontal offset
+    const body = groups.map((g, k) => (hide && hide.groups.has(k)) ? "" : '<g data-z="' + k + '" transform="translate(' + tx(k) + ',0)">' + g.join("") + "</g>").join("");
+    return root + page + body + "</svg>";
+  }
+
+  // ---------- sequences ----------
+  const STAGES = { evo: 10, invo: 10, tri: 10, triRev: 10 };
+  const SEQ_NAME = { none: "Finished yantra", evo: "Evolution", invo: "Involution", tri: "Triangles, largest first", triRev: "Triangles, smallest first", glide: "Depth glide" };
+  const SEQ_FILE = { evo: "evolution", invo: "involution", tri: "triangles-largest-first", triRev: "triangles-smallest-first", glide: "depth-glide" };
+  // what is left out at stage n (1-based) of a sequence; the last stage is the finished yantra
+  function stageHide(seq, n) {
+    const h = { groups: new Set(), cells: new Set(), plats: false };
+    if (seq === "evo") for (let k = 0; k < 10 - n; k++) h.groups.add(k);
+    else if (seq === "invo") for (let k = n; k < 10; k++) h.groups.add(k);
+    else if ((seq === "tri" || seq === "triRev") && n < 10) {
+      // stages 1–9: the first n great triangles, drawn as lines; stage 10: the finished yantra
+      h.outlines = new Set(bigOrder(seq === "tri").slice(0, n));
+      CELL_OWNER.forEach((o, c) => h.cells.add(c));
+      h.plats = true;
+    }
+    return h;
+  }
+  // how far each level reaches from the centre (template units), measured once from the drawing
+  let levelReach = null;
+  function measureLevels() {
+    if (levelReach) return levelReach;
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;left:-5000px;top:0;width:200px;height:200px;visibility:hidden;";
+    box.innerHTML = eyeSvg(colors, 0, 200, { noPage: true });
+    document.body.appendChild(box);
+    levelReach = Array.from({ length: 10 }, (_, k) => {
+      const g = box.querySelector('[data-z="' + k + '"]'); if (!g) return 0;
+      const b = g.getBBox(); return b.width ? Math.max(CX - b.x, b.x + b.width - CX, CY - b.y, b.y + b.height - CY) : 0;
+    });
+    box.remove();
+    return levelReach;
+  }
+  // "Fit shown part" (Evolution stills): a square view just around the levels shown so far
+  function fitViewBox(n, sign, d, margin) {
+    const R = measureLevels();
+    let h = 80;   // never closer than about the central triangle
+    for (let k = 10 - n; k < 10; k++) h = Math.max(h, R[k] + (sign ? Math.abs(zig.disparity[k] * d / 2) : 0));
+    h *= margin;
+    return (CX - h).toFixed(2) + " " + (CY - h).toFixed(2) + " " + (2 * h).toFixed(2) + " " + (2 * h).toFixed(2);
+  }
+
+  // reveal animations: a schedule of keyframes [[seconds, value], …] per element, over one cycle of T seconds
+  // keys: "g:k" level k opacity, "c:i" small triangle, "p:i" terrace, "o:i" / "d:i" great-triangle outline opacity / dash offset
+  function buildSchedule(mode, secs) {
+    const S = {}, hold = Math.max(1.5, 0.3 * secs), fade = Math.min(1.2, Math.max(0.4, 0.12 * secs)), T = secs + hold + fade;
+    const ramp = (t0, t1) => [[0, 0], [t0, 0], [t1, 1], [T - fade, 1], [T, 0]];
+    if (mode === "evo" || mode === "invo") {
+      const order = mode === "evo" ? [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], st = secs / order.length;
+      order.forEach((k, i) => { S["g:" + k] = ramp(i * st, i * st + 0.7 * st); });
+    } else {
+      // the nine great triangles draw themselves one at a time; then the small triangles and terraces fill in as the lines fade
+      const order = bigOrder(mode === "tri"), build = secs * 0.8, st = build / order.length;
+      order.forEach((ti, i) => {
+        const s0 = i * st;
+        S["d:" + ti] = [[0, 1], [s0, 1], [s0 + 0.75 * st, 0], [T, 0]];
+        S["o:" + ti] = [[0, 0], [s0, 0], [s0 + 0.03 * st, 1], [build, 1], [secs, 0], [T, 0]];
+      });
+      CELL_OWNER.forEach((o, c) => { S["c:" + c] = ramp(build, secs); });
+      zig.plateaus.forEach((d, i) => { S["p:" + i] = ramp(build, secs); });
+    }
+    return { S, T };
+  }
+  const SEL = { g: "data-z", c: "data-cell", p: "data-plat", o: "data-outline", d: "data-outline" };
+  function valueAt(keys, t) {
+    if (t <= keys[0][0]) return keys[0][1];
+    for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [t0, v0] = keys[i - 1], [t1, v1] = keys[i]; return t1 > t0 ? v0 + (v1 - v0) * (t - t0) / (t1 - t0) : v1; }
+    return keys[keys.length - 1][1];
+  }
+
+  // ---------- Export: settings ----------
+  const EXP_KEY = "yantra-export-1";
+  const EXP_DEFAULT = { format: "pdf", content: "gaze", view: "flat", method: "cross", depth: 100, seq: "none", stage: 1, pages: "one", fit: "same", imgType: "webp", size: "4k", build: 6, trip: 6, from: -100, to: 150 };
+  const EXP_CHOICES = { format: ["pdf", "img", "anim"], content: ["gaze", "after", "both"], view: ["flat", "3d"], method: ["cross", "parallel"], seq: ["none", "evo", "invo", "tri", "triRev", "glide"], pages: ["one", "all"], fit: ["same", "shown"], imgType: ["webp", "png", "svg"], size: ["2k", "4k", "8k"] };
+  const exp = { ...EXP_DEFAULT };
+  try {
+    const s = JSON.parse(localStorage.getItem(EXP_KEY) || "null");
+    if (s) for (const k in EXP_DEFAULT) {
+      if (EXP_CHOICES[k]) { if (EXP_CHOICES[k].includes(s[k])) exp[k] = s[k]; }
+      else if (Number.isFinite(+s[k])) exp[k] = +s[k];
+    }
+  } catch (e) {}
+  const saveExp = () => { try { localStorage.setItem(EXP_KEY, JSON.stringify(exp)); } catch (e) {} };
+  const isStill = () => exp.format !== "anim";
+  const stageCount = () => STAGES[exp.seq] || 0;
+  const usesStage = () => isStill() && stageCount() > 0;
+  const afterName = () => (model === "predicted" ? "After-image" : "Inverse");
+  const pct = (v) => (v < 0 ? "−" + -v : v) + "%";
+  const flash = (el) => { if (!el) return; el.classList.remove("xflash"); void el.offsetWidth; el.classList.add("xflash"); };
+
+  // the choice just made wins; a conflicting one adjusts itself and flashes
+  function setExp(k, v) {
+    exp[k] = v;
+    const seg = (key) => document.querySelector('[data-x="' + key + '"]');
+    if (k === "content" && v === "both" && exp.view === "3d") { exp.view = "flat"; flash(seg("view")); }
+    if (k === "view" && v === "3d" && exp.content === "both") { exp.content = "gaze"; flash(seg("content")); }
+    if (k === "format" && v === "anim" && exp.content === "both") { exp.content = "gaze"; flash(seg("content")); }
+    if (k === "format" && v === "anim" && exp.seq === "none") { exp.seq = "evo"; flash($("xSeq")); }
+    if (k === "format" && v !== "anim" && exp.seq === "glide") { exp.seq = "none"; flash($("xSeq")); }
+    if (k === "seq" && v === "glide" && exp.view === "flat") { exp.view = "3d"; flash(seg("view")); }
+    if (k === "view" && v === "flat" && exp.seq === "glide") { exp.seq = "evo"; flash($("xSeq")); }
+    if (stageCount()) exp.stage = Math.min(Math.max(1, exp.stage), stageCount());
+    saveExp(); renderExport();
+  }
+
+  // ---------- what goes into the file ----------
+  const pageColour = (pal) => pal.page || "#FFFFFF";
+  const contrast = (hx) => (lumLin(hexLin(hx)) > 0.2 ? "#000000" : "#FFFFFF");
+  // the yantras in the file: [{pal, sign, cap}]
+  function eyeSpecs() {
+    if (exp.content === "both") return [{ pal: colors, sign: 0, cap: "Gaze" }, { pal: right(), sign: 0, cap: afterName() }];
+    const pal = exp.content === "after" ? right() : colors;
+    if (exp.view === "3d") return (exp.method === "cross" ? [-1, 1] : [1, -1]).map(sign => ({ pal, sign }));
+    return [{ pal, sign: 0 }];
+  }
+  // still options for one stage (n) of the current sequence, or the finished yantra
+  function stillOpts(n, sign, forPdf) {
+    const o = { depth: exp.depth / 100 };
+    if (usesStage() && n) {
+      o.hide = stageHide(exp.seq, n);
+      if (exp.seq === "evo" && exp.fit === "shown") o.viewBox = fitViewBox(n, sign, o.depth, forPdf && !sign ? 1 : 1.03);
+    }
+    return o;
+  }
+  function pdfLayout() {
+    if (exp.view === "3d" && exp.method === "parallel") return { land: true, text: "Letter landscape · two 2.4 in squares, centres 2.5 in apart", boxes: [[219.6, 219.6, 172.8], [399.6, 219.6, 172.8]], n: 2, small: true };
+    if (exp.view === "3d" || exp.content === "both") return { land: true, text: "Letter landscape · two 4.75 in squares", boxes: [[36, 135, 342], [414, 135, 342]], n: 2 };
+    return { land: false, text: "Letter portrait · one 6.5 in square, centred", boxes: [[72, 162, 468]], n: 1 };
+  }
+  const RASTER = { "2k": 2048, "4k": 4096, "8k": 8192 };
+  // raster layout in "large" units (one yantra 1400): pair 2990 × 1610 with dots, Both 2990 × 1520, single square
+  function rasterLayout() {
+    const L = RASTER[exp.size], n = eyeSpecs().length;
+    if (n === 1) return { W: L, H: L, k: L / 1400, S: 1400, mg: 0, gap: 0, top: 0, dots: false };
+    const dots = exp.view === "3d", W0 = 2990, H0 = dots ? 1610 : 1520;
+    return { W: L, H: Math.round(L * H0 / W0), k: L / W0, S: 1400, mg: 60, gap: 70, top: dots ? 150 : 60, dots };
+  }
+  function contentTag(forFile) {
+    const tag = rightTag().replace(/-glow\d+/, "");
+    if (exp.content === "gaze") return "gaze";
+    if (exp.content === "after") return tag;
+    return forFile ? "gaze-and-" + (model === "predicted" ? "predicted" : "inverse") : "";
+  }
+  function viewTag() {
+    if (exp.view === "flat") return "flat";
+    const m = exp.method === "cross" ? "crosseyed" : "parallel";
+    return "3d-" + m + "-d" + (exp.format === "anim" && exp.seq === "glide" ? exp.from + "to" + exp.to : exp.depth);
+  }
+  function fileName(ext) {
+    const title = ($("palName").value.trim() || (loaded && loaded.name) || "sri-yantra");
+    let seq = "";
+    if (exp.format === "anim") seq = "-" + SEQ_FILE[exp.seq] + "-" + (exp.seq === "glide" ? exp.trip : exp.build) + "s";
+    else if (usesStage()) seq = "-" + SEQ_FILE[exp.seq] + (exp.format === "pdf" && exp.pages === "all" ? "-sequence" : "-stage" + exp.stage) + (exp.seq === "evo" && exp.fit === "shown" ? "-fit" : "");
+    const size = exp.format === "img" && exp.imgType !== "svg" ? "-" + exp.size : "";
+    return slugify(title) + "-" + contentTag(true) + "-" + viewTag() + seq + size + "." + ext;
+  }
+  function describe() {
+    const cont = exp.content === "gaze" ? "Gaze" : exp.content === "after" ? afterName() : "Gaze + " + afterName();
+    const glide = exp.format === "anim" && exp.seq === "glide";
+    const view = exp.view === "flat" ? "flat" : "3D " + (exp.method === "cross" ? "cross-eyed" : "parallel") + " " + (glide ? pct(exp.from) + "→" + pct(exp.to) : pct(exp.depth));
+    let stage = "";
+    if (usesStage()) {
+      const N = stageCount();
+      stage = " · " + SEQ_NAME[exp.seq] + (exp.format === "pdf" && exp.pages === "all" ? " · " + N + " pages, one stage each" : " · stage " + exp.stage + " of " + N);
+      if (exp.seq === "evo" && exp.fit === "shown") stage += " · shown part fills " + (exp.format === "pdf" ? "6.5 in" : "the image");
+    }
+    if (exp.format === "pdf") return { main: "Download PDF", sub: cont + " · " + view + stage + " · " + pdfLayout().text.split(" · ")[0], hint: "Print at actual size (100%)." };
+    if (exp.format === "img") {
+      const T = { webp: "WebP", png: "PNG", svg: "SVG" }[exp.imgType];
+      if (exp.imgType === "svg") return { main: "Download image (SVG)", sub: cont + " · " + view + stage + " · vector, any size", hint: "Sharpest at any size; some photo apps can't open SVG." };
+      const L = rasterLayout();
+      return { main: "Download image (" + T + ")", sub: cont + " · " + view + stage + " · " + L.W + " × " + L.H + " px" + (exp.imgType === "webp" ? " · lossless" : ""), hint: exp.size === "8k" ? "8K is large: if your phone can't make it, choose 4K." : "" };
+    }
+    const kb = exp.view === "3d" ? 160 : 85;
+    return { main: "Download animation (SVG)", sub: cont + " · " + view + " · " + SEQ_NAME[exp.seq] + " " + (glide ? exp.trip : exp.build) + " s · about " + kb + " KB",
+      hint: glide && exp.from === exp.to ? "From and To are the same, so nothing would move." : "Plays in a web browser." };
+  }
+
+  // ---------- Export: controls ----------
+  function renderControls() {
+    document.querySelectorAll("[data-x]").forEach(g => g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(exp[g.dataset.x] === b.dataset.v))));
+    $("xAfterLabel").textContent = afterName();
+    $("xBothBtn").hidden = exp.format === "anim";
+    const anim = exp.format === "anim", glide = anim && exp.seq === "glide";
+    $("sub3d").hidden = exp.view !== "3d";
+    $("rowDepth").hidden = glide;
+    $("depthR").value = exp.depth; $("depthO").textContent = pct(exp.depth);
+    $("xSeq").value = exp.seq;
+    $("xSeq").querySelector('[value="none"]').hidden = anim;
+    $("xSeq").querySelector('[value="glide"]').hidden = !anim;
+    $("rowPages").hidden = !(usesStage() && exp.format === "pdf");
+    $("rowFit").hidden = !(usesStage() && exp.seq === "evo");
+    $("rowStage").hidden = !usesStage();
+    $("lStage").textContent = exp.format === "pdf" && exp.pages === "all" ? "Page" : "Stage";
+    $("stageO").textContent = exp.stage + " of " + (stageCount() || 1);
+    $("rowFrom").hidden = $("rowTo").hidden = !glide;
+    $("fromR").value = exp.from; $("fromO").textContent = pct(exp.from);
+    $("toR").value = exp.to; $("toO").textContent = pct(exp.to);
+    $("rowSecs").hidden = !anim;
+    $("lSecs").textContent = glide ? "Each way" : "Build";
+    $("secsO").textContent = (glide ? exp.trip : exp.build) + " s";
+    $("subImg").hidden = exp.format !== "img";
+    $("rowSize").hidden = exp.imgType === "svg";
+    $("subPdf").hidden = exp.format !== "pdf";
+    const P = pdfLayout();
+    $("pageInfo").textContent = P.text;
+    const g = $("pageGlyph"); g.style.width = (P.land ? 26 : 20) + "px"; g.style.height = (P.land ? 20 : 26) + "px";
+    g.style.gridTemplateColumns = "repeat(" + P.n + ", auto)"; g.style.columnGap = "2px";
+    g.innerHTML = Array.from({ length: P.n }, () => '<i style="width:' + (P.small ? 5 : P.n === 2 ? 9 : 13) + "px;height:" + (P.small ? 5 : P.n === 2 ? 9 : 13) + 'px"></i>').join("");
+    const D = describe();
+    $("goMain").textContent = D.main; $("goSub").textContent = D.sub;
+    $("goBtn").disabled = busy || !zig || (glide && exp.from === exp.to);
+    if (!noteHeld) { $("xNote").textContent = D.hint; $("xNote").className = "below"; }
+  }
+  let busy = false, noteHeld = false, noteT = 0;
+  // a message about the last download stays for a while, then the usual hint comes back
+  function note(t, warn, hold) {
+    clearTimeout(noteT); noteHeld = !!hold;
+    $("xNote").textContent = t || ""; $("xNote").className = "below" + (warn ? " warn" : "");
+    if (hold) noteT = setTimeout(() => { noteHeld = false; renderControls(); }, 8000);
+  }
+
+  // ---------- Export: preview ----------
+  function eyeSize() {
+    const full = $("xWrap").classList.contains("full"), wide = matchMedia("(min-width: 860px)").matches;
+    const n = eyeSpecs().length, pair = n === 2;
+    const W = full ? innerWidth - 24 : wide ? Math.min(680, $("xWrap").clientWidth) - 28 : innerWidth - 12;
+    const H = full ? innerHeight - 110 : wide ? innerHeight - 200 : Infinity;
+    const gap = pair ? (wide || full ? 16 : 10) : 0;
+    let eye = pair ? (W - gap) / 2 : Math.min(W, full ? 9999 : wide ? 400 : 270);
+    eye = Math.min(eye, H, wide && !full ? 330 : 9999);
+    if (exp.view === "3d" && exp.method === "parallel") eye = Math.min(eye, (full ? 300 : 240) - gap);   // eye centres at most about 6 cm apart
+    return { eye: Math.max(80, Math.floor(eye)), gap, n };
+  }
+  function renderPreview() {
+    if ($("viewerView").hidden || !zig || !templateText) return;
+    const specs = eyeSpecs(), { eye, gap, n } = eyeSize(), st = $("xStage");
+    st.style.setProperty("--eye", eye + "px"); st.style.setProperty("--gap", gap + "px"); st.style.setProperty("--n", n);
+    const bg = exp.content === "both" ? "var(--surround)" : pageColour(specs[0].pal);
+    st.style.setProperty("--stage-bg", bg); $("xWrap").style.setProperty("--stage-bg", bg);
+    st.style.setProperty("--dot", exp.content === "both" ? "#000" : contrast(pageColour(specs[0].pal)));
+    st.classList.toggle("both", exp.content === "both");
+    $("xDots").hidden = exp.view !== "3d";
+    const anim = exp.format === "anim";
+    $("xImgs").innerHTML = specs.map(s => {
+      const o = anim ? { depth: exp.seq === "glide" ? exp.from / 100 : exp.depth / 100, outlines: exp.seq === "tri" || exp.seq === "triRev" } : stillOpts(exp.stage, s.sign, exp.format === "pdf");
+      return "<div>" + eyeSvg(s.pal, s.sign, eye, o) + (s.cap ? '<span class="cap">' + s.cap + "</span>" : "") + "</div>";
+    }).join("");
+    // the bar: play controls for animations, a viewing hint for 3D stills
+    $("playBtn").hidden = $("xTrack").hidden = !anim;
+    $("xHint").hidden = anim || exp.view !== "3d";
+    $("xHint").textContent = exp.method === "cross" ? "Cross your eyes until the two dots merge." : "Look through the screen until the two dots merge.";
+    $("fullBtn").hidden = exp.view !== "3d" || $("xWrap").classList.contains("full");
+    $("xBar").hidden = !anim && exp.view !== "3d";
+    if (anim) startPlayer(); else stopPlayer();
+  }
+  function renderExport() {
+    if ($("viewerView").hidden) return;
+    renderControls(); renderPreview();
+  }
+
+  // ---------- Export: animation player (Pause freezes, Play resumes) ----------
+  let player = null;
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>', PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+  function playIcon() {
+    const on = player && player.pausedAt == null;
+    $("playBtn").innerHTML = on ? PAUSE_ICON : PLAY_ICON;
+    $("playBtn").setAttribute("aria-label", on ? "Pause preview" : "Play preview");
+  }
+  function stopPlayer() { if (player) cancelAnimationFrame(player.raf); player = null; playIcon(); }
+  function startPlayer() {
+    if (player) cancelAnimationFrame(player.raf);
+    const glide = exp.seq === "glide";
+    const p = { glide, raf: 0, t0: performance.now(), pausedAt: null };
+    if (glide) {
+      p.T = 2 * exp.trip;
+      p.groups = [...$("xImgs").children].map((box, i) => ({ sign: eyeSpecs()[i].sign, els: [...box.querySelectorAll("[data-z]")] }));
+    } else {
+      p.sched = buildSchedule(exp.seq, exp.build); p.T = p.sched.T; p.els = [];
+      for (const box of $("xImgs").children) for (const key in p.sched.S) {
+        const [kind, n] = key.split(":");
+        box.querySelectorAll("[" + SEL[kind] + '="' + n + '"]').forEach(el => p.els.push({ el, key }));
+      }
+    }
+    player = p;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { p.pausedAt = p.t0; frame(p, glide ? 0 : exp.build); }
+    else p.raf = requestAnimationFrame(tick);
+    playIcon();
+  }
+  function frame(p, t) {
+    if (p.glide) {
+      const d = (exp.from + (exp.to - exp.from) * (1 - Math.cos(2 * Math.PI * t / p.T)) / 2) / 100;   // its own value: never touches the Depth setting
+      for (const e of p.groups) for (const g of e.els) g.setAttribute("transform", "translate(" + (e.sign * zig.disparity[+g.getAttribute("data-z")] * d / 2).toFixed(3) + ",0)");
+    } else {
+      for (const { el, key } of p.els) { const v = valueAt(p.sched.S[key], t); if (key[0] === "d") el.style.strokeDashoffset = v; else el.style.opacity = v; }
+    }
+    $("xTrack").firstElementChild.style.width = (100 * t / p.T).toFixed(1) + "%";
+  }
+  function tick(now) {
+    const p = player; if (!p || p.pausedAt != null) return;
+    frame(p, ((now - p.t0) / 1000) % p.T);
+    p.raf = requestAnimationFrame(tick);
+  }
+  function togglePlay() {
+    const p = player; if (!p) return;
+    if (p.pausedAt == null) { p.pausedAt = performance.now(); cancelAnimationFrame(p.raf); }
+    else { p.t0 += performance.now() - p.pausedAt; p.pausedAt = null; p.raf = requestAnimationFrame(tick); }
+    playIcon();
+  }
+  const pausePlayer = () => { if (player && player.pausedAt == null) togglePlay(); };
+
+  // ---------- Export: wiring ----------
+  document.querySelectorAll("[data-x]").forEach(g => g.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setExp(g.dataset.x, b.dataset.v); }));
+  $("xSeq").addEventListener("change", (e) => setExp("seq", e.target.value));
+  $("depthR").addEventListener("input", (e) => { exp.depth = +e.target.value; saveExp(); renderExport(); });
+  $("fromR").addEventListener("input", (e) => { exp.from = +e.target.value; saveExp(); renderExport(); });
+  $("toR").addEventListener("input", (e) => { exp.to = +e.target.value; saveExp(); renderExport(); });
+  document.querySelectorAll("[data-stage]").forEach(b => b.addEventListener("click", () => { exp.stage = Math.min(stageCount(), Math.max(1, exp.stage + +b.dataset.stage)); saveExp(); renderExport(); }));
+  document.querySelectorAll("[data-secs]").forEach(b => b.addEventListener("click", () => {
+    const k = exp.seq === "glide" ? "trip" : "build"; exp[k] = Math.min(60, Math.max(1, exp[k] + +b.dataset.secs)); saveExp(); renderExport();
+  }));
+  $("playBtn").addEventListener("click", togglePlay);
+  function setFull(on) {
+    $("xWrap").classList.toggle("full", on); $("closeFs").hidden = !on; $("fullBtn").hidden = on || exp.view !== "3d";
+    if (on) { try { $("xWrap").requestFullscreen && $("xWrap").requestFullscreen().catch(() => {}); } catch (e) {} }
+    else if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) {} }
+    renderPreview();
+  }
+  $("fullBtn").addEventListener("click", () => setFull(true));
+  $("closeFs").addEventListener("click", () => setFull(false));
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("xWrap").classList.contains("full")) setFull(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("xWrap").classList.contains("full")) setFull(false); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pausePlayer(); });
+  let resizeT = 0;
+  addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (!$("viewerView").hidden) renderPreview(); }, 150); });
+  if (!zig || !templateText) $("viewerView").insertAdjacentHTML("afterbegin", '<p class="status warn">The 3D data could not be loaded. Reload the page to try again.</p>');
+  // the Studio's after-image setting changes the Colours label and what Export shows
+  window.__exportRefresh = () => renderExport();
+  // re-render when colours change (only while Export is showing)
+  const _changed = changed;
+  changed = function (fromInput) { _changed(fromInput); renderExport(); };
+
+  // ---------- Export: making the files ----------
+  function svgToImage(svgText) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml" }));
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("The image could not be drawn.")); };
+      img.src = url;
+    });
+  }
+  // a whole SVG document: one yantra, or a pair (with fusion dots for 3D) on the page colour
+  function composeSvg(eyeTexts, S) {
+    const pair = eyeTexts.length === 2, dots = exp.view === "3d";
+    const specs = eyeSpecs(), bg = exp.content === "both" ? "#7A7A7A" : pageColour(specs[0].pal), fg = contrast(bg);
+    const mg = pair ? 30 : 0, gap = pair ? 36 : 0, top = pair ? (dots ? mg + 50 : mg) : 0;
+    const W = mg * 2 + S * eyeTexts.length + gap, H = top + S + mg;
+    const place = (svg, x) => svg.replace("<svg", '<svg x="' + x + '" y="' + top + '"');
+    let out = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + '<rect width="100%" height="100%" fill="' + bg + '"/>';
+    if (pair && dots) out += '<circle cx="' + (mg + S / 2) + '" cy="' + (mg + 15) + '" r="8" fill="' + fg + '"/><circle cx="' + (mg + S + gap + S / 2) + '" cy="' + (mg + 15) + '" r="8" fill="' + fg + '"/>';
+    eyeTexts.forEach((t, i) => { out += place(t, mg + i * (S + gap)); });
+    return out + "</svg>";
+  }
+  // the platform's download prompt where this viewer has it; otherwise an ordinary browser download
+  function plainDownload(blob, fname) {
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = fname; a.rel = "noopener"; a.style.display = "none";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  async function save(blob, fname, extra) {
+    note("");
+    await Promise.race([downloadsReady, new Promise(r => setTimeout(r, 1500))]);
+    if (downloads) {
+      try { await downloads.save({ filename: fname, data: blob }); note("Saved " + fname + (extra || "") + ".", false, true); return; }
+      catch (e) { if (e && (e.code === "declined" || e.code === "rate_limited")) throw e; }   // anything else: fall back to a plain download
+    }
+    plainDownload(blob, fname); note("Downloading " + fname + (extra || "") + ".", false, true);
+  }
+  async function exportPdf() {
+    const JsPDF = await waitForLibs();
+    const P = pdfLayout(), specs = eyeSpecs();
+    const doc = new JsPDF({ unit: "pt", format: "letter", orientation: P.land ? "landscape" : "portrait" });
+    const stages = !usesStage() ? [0] : exp.pages === "all" ? Array.from({ length: stageCount() }, (_, i) => i + 1) : [exp.stage];
+    const holder = document.createElement("div");
+    holder.style.cssText = "position:fixed;left:-10000px;top:0;width:10px;height:10px;overflow:hidden;";
+    document.body.appendChild(holder);
+    try {
+      for (let pi = 0; pi < stages.length; pi++) {
+        if (pi) doc.addPage("letter", P.land ? "landscape" : "portrait");
+        note("Making the PDF…" + (stages.length > 1 ? " page " + (pi + 1) + " of " + stages.length : ""));
+        for (let i = 0; i < specs.length; i++) {
+          const s = specs[i], [x, y, size] = P.boxes[i];
+          const o = stillOpts(stages[pi], s.sign, true); o.noPage = true;
+          if (!o.viewBox) o.viewBox = s.sign ? zig.viewBox : PRINT_VB;
+          const el = document.importNode(new DOMParser().parseFromString(eyeSvg(s.pal, s.sign, size, o), "image/svg+xml").documentElement, true);
+          holder.appendChild(el);
+          await doc.svg(el, { x, y, width: size, height: size });
+          holder.removeChild(el);
+          if (exp.view === "3d") { doc.setFillColor(0, 0, 0); doc.circle(x + size / 2, y - (P.small ? 16 : 24), P.small ? 3.5 : 5, "F"); }
+        }
+      }
+    } finally { holder.remove(); }
+    await save(doc.output("blob"), fileName("pdf"), stages.length > 1 ? " (" + stages.length + " pages)" : "");
+  }
+  async function exportImage() {
+    const specs = eyeSpecs();
+    if (exp.imgType === "svg") {
+      const S = specs.length === 2 ? 700 : 1000;
+      const out = composeSvg(specs.map(s => eyeSvg(s.pal, s.sign, S, stillOpts(exp.stage, s.sign, false))), S);
+      await save(new Blob([out], { type: "image/svg+xml" }), fileName("svg"), " (" + Math.round(out.length / 1024) + " KB)");
+      return;
+    }
+    note("Making the image…");
+    const L = rasterLayout(), S = Math.round(L.S * L.k);
+    const imgs = await Promise.all(specs.map(s => svgToImage(eyeSvg(s.pal, s.sign, S, stillOpts(exp.stage, s.sign, false)))));
+    const c = document.createElement("canvas"); c.width = L.W; c.height = L.H;
+    const g = c.getContext("2d");
+    if (!g) throw new Error("This size is too big for this device. Choose a smaller size.");
+    const bg = exp.content === "both" ? "#7A7A7A" : pageColour(specs[0].pal);
+    g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+    const mg = L.mg * L.k, gap = L.gap * L.k, top = L.top * L.k;
+    if (L.dots) { g.fillStyle = contrast(bg); for (let i = 0; i < 2; i++) { g.beginPath(); g.arc(mg + i * (S + gap) + S / 2, mg + 30 * L.k, 15 * L.k, 0, Math.PI * 2); g.fill(); } }
+    imgs.forEach((im, i) => g.drawImage(im, mg + i * (S + gap), top, S, S));
+    const want = exp.imgType === "webp" ? "image/webp" : "image/png";
+    // WebP at quality 1 is lossless in Chrome: exact colours and edges
+    let blob = await new Promise(r => c.toBlob(r, want, 1));
+    if (!blob) throw new Error("This size is too big for this device. Choose a smaller size.");
+    let ext = exp.imgType;
+    if (blob.type !== want) { ext = "png"; }   // a browser that can't write WebP gives PNG instead
+    await save(blob, fileName(ext).replace(/\.\w+$/, "." + ext), (ext !== exp.imgType ? " (this browser can't write WebP, so it's a PNG)" : "") + " · " + Math.round(blob.size / 1024) + " KB");
+  }
+  async function exportAnim() {
+    const specs = eyeSpecs(), S = 700, r3 = (x) => +x.toFixed(4);
+    let eyes;
+    if (exp.seq === "glide") {
+      const a = exp.from / 100, b = exp.to / 100;
+      eyes = specs.map(s => eyeSvg(s.pal, s.sign, S, { depth: a }).replace(/<g data-z="(\d+)" transform="[^"]*">/g, (m, k) => {
+        const tx = (d) => r3(s.sign * zig.disparity[+k] * d / 2) + ",0";
+        return '<g data-z="' + k + '" transform="translate(' + tx(a) + ')"><animateTransform attributeName="transform" type="translate" values="' + tx(a) + ";" + tx(b) + ";" + tx(a) + '" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.37 0 0.63 1;0.37 0 0.63 1" dur="' + r3(exp.trip * 2) + 's" repeatCount="indefinite"/>';
+      }));
+    } else {
+      const sched = buildSchedule(exp.seq, exp.build), T = sched.T;
+      const anim = (attr, keys) => '<animate attributeName="' + attr + '" values="' + keys.map(k => r3(k[1])).join(";") + '" keyTimes="' + keys.map(k => r3(Math.min(1, k[0] / T))).join(";") + '" dur="' + r3(T) + 's" repeatCount="indefinite"/>';
+      // the base attributes stay at the finished state, so viewers that don't play SMIL show the whole yantra
+      const withAnims = (svg) => svg
+        .replace(/<g data-z="(\d+)"([^>]*)>/g, (m, k, rest) => sched.S["g:" + k] ? m + anim("opacity", sched.S["g:" + k]) : m)
+        .replace(/<(path|polygon) data-(cell|plat|outline)="(\d+)"([^>]*)\/>/g, (m, tag, kind, n, rest) => {
+          const ks = kind === "cell" ? ["c:" + n] : kind === "plat" ? ["p:" + n] : ["o:" + n, "d:" + n];
+          const inner = ks.filter(x => sched.S[x]).map(x => anim(x[0] === "d" ? "stroke-dashoffset" : "opacity", sched.S[x])).join("");
+          return inner ? "<" + tag + " data-" + kind + '="' + n + '"' + rest + ">" + inner + "</" + tag + ">" : m;
+        });
+      const outlines = exp.seq === "tri" || exp.seq === "triRev";
+      eyes = specs.map(s => withAnims(eyeSvg(s.pal, s.sign, S, { depth: exp.depth / 100, outlines })));
+    }
+    const out = composeSvg(eyes, S);
+    await save(new Blob([out], { type: "image/svg+xml" }), fileName("svg"), " (" + Math.round(out.length / 1024) + " KB). Open it in a web browser to play it");
+  }
+  $("goBtn").addEventListener("click", async () => {
+    if (!zig || busy) return;
+    busy = true; renderControls();
+    try {
+      if (exp.format === "pdf") await exportPdf();
+      else if (exp.format === "img") await exportImage();
+      else await exportAnim();
+    } catch (e) {
+      const code = e && e.code;
+      if (code === "declined") note("Download cancelled.", false, true);
+      else if (code === "rate_limited") note("A download prompt is already open. Try again in a moment.", true, true);
+      else note("Couldn't make the file: " + ((e && e.message) || "try again"), true, true);
+    } finally { busy = false; renderControls(); }
+  });
+
+  // ---------- calibration ----------
+  const TRI = ["t14", "t10o", "t10i", "t8", "t1"], CAL_GREY = "#808080";
+  const STD_SET = ["#E02020", "#F08020", "#E8D820", "#90D020", "#20C040", "#20B890", "#20C8D8", "#2080E0", "#2030E0", "#8030D8", "#D020C0", "#E02070"];
+  const LID_LMS = mv(RGB2LMS, hexLin(LID_GROUND));
+  let calBg = "#FFFFFF";   // background of the test: white (default, strongest after-images), black, or grey
+  try { const b = localStorage.getItem("yantra-calib-bg"); if (["#FFFFFF", "#000000", "#808080"].includes(b)) calBg = b; } catch (e) {}
+  const calCache = new Map();
+  const CAL_FRAC = 0.18;   // share of the screen the triangle covers (about 14% on a phone, 25% on a wide screen)
+  function calSceneLMS(gz, bg) {
+    const key = gz + bg;
+    if (!calCache.has(key)) { const I = mv(RGB2LMS, hexLin(gz)), G = mv(RGB2LMS, hexLin(bg)); calCache.set(key, { I, B: I.map((x, j) => Math.max(CAL_FRAC * x + (1 - CAL_FRAC) * G[j], 1e-4)) }); }
+    return calCache.get(key);
+  }
+  const calPredictLin = (gz, p, bg) => { const { I, B } = calSceneLMS(gz, bg || CAL_GREY); return fitGamut(rawLin(I, B, p.a, { closed: true, T: LID_LMS, REF: p.k.map(x => 0.18 * x) })); };
+  const calPredictHex = (gz, p, bg) => linHex(calPredictLin(gz, p, bg));
+  function nelderMead(f, x0, step, iters) {
+    const n = x0.length;
+    let S = [x0, ...x0.map((_, i) => x0.map((v, j) => v + (i === j ? step[j] : 0)))].map(x => ({ x, v: f(x) }));
+    for (let it = 0; it < iters; it++) {
+      S.sort((a, b) => a.v - b.v);
+      const c = x0.map((_, j) => S.slice(0, n).reduce((s, p) => s + p.x[j], 0) / n), w = S[n];
+      const at = (t) => c.map((cj, j) => cj + t * (w.x[j] - cj));
+      const r = at(-1), fr = f(r);
+      if (fr < S[0].v) { const e = at(-2), fe = f(e); S[n] = fe < fr ? { x: e, v: fe } : { x: r, v: fr }; }
+      else if (fr < S[n - 1].v) S[n] = { x: r, v: fr };
+      else {
+        const k = fr < w.v ? at(-0.5) : at(0.5), fk = f(k);
+        if (fk < Math.min(fr, w.v)) S[n] = { x: k, v: fk };
+        else S = S.map((p, i) => { if (i === 0) return p; const x = p.x.map((v, j) => S[0].x[j] + 0.5 * (v - S[0].x[j])); return { x, v: f(x) }; });
+      }
+    }
+    S.sort((a, b) => a.v - b.v); return S[0];
+  }
+  // fit adaptation and per-cone rebound weights to the chosen after-image colours (OKLab), gently held toward the standard model
+  function fitCalib(trials) {
+    if (trials.length < 3) return null;
+    const obs = trials.map(t => ({ gz: t.gaze, bg: t.bg || CAL_GREY, o: hexOk(t.chosen) }));
+    const P = (x) => ({ a: clamp(x[0], 0.3, 0.99), k: [1, 2, 3].map(i => clamp(x[i], 0, 10)) });
+    const pen = (p) => 0.01 * (((p.a - CAL_DEFAULT.a) / 0.15) ** 2 + p.k.reduce((s, x, j) => s + ((x - CAL_DEFAULT.k[j]) / 3) ** 2, 0));
+    const f = (x) => { const p = P(x); let s = pen(p); for (const t of obs) { const d = okDist(lin2ok(calPredictLin(t.gz, p, t.bg)), t.o); s += d * d; } return s; };
+    let best = nelderMead(f, [CAL_DEFAULT.a, ...CAL_DEFAULT.k], [0.08, 0.8, 0.8, 0.8], 300);
+    best = nelderMead(f, best.x, [0.04, 0.4, 0.4, 0.4], 300);
+    const p = P(best.x), err = (q) => obs.reduce((s, t) => s + okDist(lin2ok(calPredictLin(t.gz, q, t.bg)), t.o), 0) / obs.length;
+    return { a: +p.a.toFixed(4), k: p.k.map(x => +x.toFixed(3)), errStd: err(CAL_DEFAULT), errCal: err(p), n: obs.length };
+  }
+  const saveCal = () => { try { localStorage.setItem(CAL_KEY, JSON.stringify(calib)); } catch (e) {} };
+  function refit() {
+    const had = !!calib.fit;
+    calib.fit = fitCalib(calib.trials);
+    if (calib.fit && !had) { calib.use = true; model = "predicted"; }   // first fit: switch it on
+    saveCal(); setModelUI(); wanted = null; applyVars(); syncHsv(); paintPicker(); renderCal();
+  }
+  function setCalUse(on) { calib.use = on && !!calib.fit; if (calib.use) model = "predicted"; saveCal(); setModelUI(); wanted = null; applyVars(); syncHsv(); paintPicker(); renderCal(); }
+  $("calUse").addEventListener("change", (e) => setCalUse(e.target.checked));
+  $("calUseStudio").addEventListener("change", (e) => setCalUse(e.target.checked));
+  function renderCal() {
+    const f = calib.fit, n = calib.trials.length;
+    $("calSummary").textContent = f
+      ? "From " + n + " trials. Average miss (OKLab × 100): standard model " + (f.errStd * 100).toFixed(1) + ", calibrated " + (f.errCal * 100).toFixed(1) + ". Fitted adaptation " + Math.round(f.a * 100) + "%, rebound L " + f.k[0].toFixed(2) + " · M " + f.k[1].toFixed(2) + " · S " + f.k[2].toFixed(2) + " (standard 2 · 2 · 2)."
+      : (n ? n + (n === 1 ? " trial" : " trials") + " so far. At least 3 are needed to calibrate." : "No trials yet.");
+    $("calUseRow2").hidden = !f; $("calUse").checked = calOn();
+    $("calClear").hidden = !n;
+    const T = $("calTrials"); T.innerHTML = "";
+    if (!n) return;
+    for (const h of ["Gaze", "You saw", "Standard", "Calibrated", ""]) { const d = document.createElement("div"); d.className = "h"; d.textContent = h; T.appendChild(d); }
+    const sw = (hx, lab) => { const d = document.createElement("div"); d.className = "sw"; d.style.background = hx; d.textContent = lab || ""; d.title = hx; return d; };
+    for (const t of calib.trials.slice().reverse()) {
+      const ps = calPredictHex(t.gaze, CAL_DEFAULT, t.bg), o = hexOk(t.chosen);
+      { const g = sw(t.gaze, t.secs ? Math.round(t.secs) + " s" : ""); g.style.boxShadow = "inset 0 0 0 4px " + (t.bg || CAL_GREY); g.title = t.gaze + " on " + (t.bg || CAL_GREY); T.appendChild(g); }
+      T.appendChild(sw(t.chosen));
+      T.appendChild(sw(ps, (okDist(hexOk(ps), o) * 100).toFixed(0)));
+      if (f) { const pc = calPredictHex(t.gaze, f, t.bg); T.appendChild(sw(pc, (okDist(hexOk(pc), o) * 100).toFixed(0))); } else T.appendChild(sw("transparent"));
+      const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Delete this trial");
+      x.addEventListener("click", () => { calib.trials = calib.trials.filter(u => u !== t); if (db) try { db.collection("calibration").doc(t.id).delete().catch(() => {}); } catch (e) {} refit(); });
+      T.appendChild(x);
+    }
+  }
+  let clearArmed = 0;
+  $("calClear").addEventListener("click", () => {
+    if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); $("calClear").textContent = "Tap again to delete all"; setTimeout(() => { $("calClear").textContent = "Delete all trials"; }, 4000); return; }
+    clearArmed = 0; $("calClear").textContent = "Delete all trials";
+    if (db) for (const t of calib.trials) try { db.collection("calibration").doc(t.id).delete().catch(() => {}); } catch (e) {}
+    calib = { trials: [], fit: null, use: false }; refit();
+  });
+  const syncBg = () => document.querySelectorAll("[data-calbg]").forEach(x => x.setAttribute("aria-pressed", x.dataset.calbg === calBg ? "true" : "false"));
+  document.querySelectorAll("[data-calbg]").forEach(b => b.addEventListener("click", () => { calBg = b.dataset.calbg; try { localStorage.setItem("yantra-calib-bg", calBg); } catch (e) {} syncBg(); }));
+  syncBg();
+  let calSet = "std";
+  document.querySelectorAll("[data-calset]").forEach(b => b.addEventListener("click", () => { calSet = b.dataset.calset; document.querySelectorAll("[data-calset]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); }));
+
+  // swatch grids, in OKLCh, kept inside the screen's range by lowering chroma
+  function lchHex(L, C, h) {
+    L = clamp(L, 0, 1); C = Math.max(C, 0); const hr = h * Math.PI / 180;
+    const at = (t) => ok2lin([L, t * C * Math.cos(hr), t * C * Math.sin(hr)]);
+    let lo = 0, hi = 1; if (inGamut(at(1))) lo = 1; else for (let i = 0; i < 18; i++) { const t = (lo + hi) / 2; if (inGamut(at(t))) lo = t; else hi = t; }
+    return linHex(at(lo));
+  }
+  const toLch = (hx) => { const [L, a, b] = hexOk(hx); return [L, Math.hypot(a, b), (Math.atan2(b, a) * 180 / Math.PI + 360) % 360]; };
+  const LEVELS = [[0.9, 0.07], [0.78, 0.13], [0.65, 0.17], [0.52, 0.16], [0.38, 0.12], [0.24, 0.07]];
+  function coarseSwatches() {
+    const out = [];
+    for (let i = 0; i < 12; i++) for (const [L, C] of LEVELS) out.push(lchHex(L, C, 25 + 30 * i));
+    for (const [L] of LEVELS) out.push(lchHex(L, 0, 0));
+    return out;
+  }
+  // a 5 x 5 grid around a colour (hue across, lightness down) plus a strip from duller to more vivid
+  function swatchesAround(hx, dH, dL, chroma) {
+    const [L, C, h] = toLch(hx), out = [], grey = C < 0.025;
+    const cols = grey ? [[30, 0.04], [120, 0.04], [0, 0], [210, 0.04], [300, 0.04]] : [-2, -1, 0, 1, 2].map(i => [h + i * dH, C]);
+    for (const i of [2, 1, 0, -1, -2]) for (const [hh, cc] of cols) out.push(lchHex(clamp(L + i * dL, 0.08, 0.97), cc, hh));
+    // duller → more vivid; the vivid end goes up to the most vivid the screen can show, so no two swatches repeat
+    const Cmax = toLch(lchHex(L, 0.4, h))[1], up = Math.max(Cmax - C, 0);
+    const steps = up < 0.02 ? [0.35, 0.5, 0.65, 0.8, 1] : chroma;   // already as vivid as the screen allows: only duller ones
+    const strip = grey ? [] : steps.map(m => lchHex(L, m <= 1 ? C * m : C + up * (m - 1) / (steps[steps.length - 1] - 1), h));
+    return { grid: out, strip };
+  }
+  // centre of the first grid: the prediction, but never washed out to white or grey, so the grid has a hue to vary
+  // (the hue comes from the raw prediction, before it is fitted to the screen)
+  function gridCentre(gz, p, bg) {
+    const { I, B } = calSceneLMS(gz, bg || CAL_GREY);
+    const raw = lin2ok(rawLin(I, B, p.a, { closed: true, T: LID_LMS, REF: p.k.map(x => 0.18 * x) }));
+    const [L, C] = toLch(calPredictHex(gz, p, bg)), h = (Math.atan2(raw[2], raw[1]) * 180 / Math.PI + 360) % 360;
+    return lchHex(clamp(L, 0.35, 0.85), Math.max(C, 0.08), h);
+  }
+  // first grid: centred near the model's prediction (jittered, so the prediction isn't always the middle swatch)
+  const nearSwatches = (pred) => { const [L, C, h] = toLch(pred), j = (x) => (Math.random() - 0.5) * x; return swatchesAround(lchHex(L + j(0.08), C, h + j(15)), 15, 0.08, [0.5, 0.75, 1, 1.3, 1.6]); };
+  // after a pick from "All colours": the same spacing as the first grid, around the pick
+  const fineSwatches = (hx) => swatchesAround(hx, 15, 0.08, [0.5, 0.75, 1, 1.3, 1.6]);
+
+  // the trial overlay
+  const ov = $("calOverlay");
+  let run = null, timerId = 0, darkId = 0;
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function closeOv() { clearInterval(timerId); clearTimeout(darkId); ov.hidden = true; ov.innerHTML = ""; document.body.style.overflow = ""; run = null; renderCal(); }
+  function stage(name, build) { clearInterval(timerId); ov.style.background = ""; ov.classList.remove("lightbg"); ov.dataset.stage = name; ov.innerHTML = ""; ov.hidden = false; document.body.style.overflow = "hidden"; if (build) build(); }
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function bar(left, title, right) { const b = el("div", "bar"); b.appendChild(left || el("span")); b.appendChild(el("span", "t", title || "")); b.appendChild(right || el("span")); ov.appendChild(b); }
+  function cbtn(text, fn) { const b = el("button", "cbtn", text); b.type = "button"; b.addEventListener("pointerdown", (e) => e.stopPropagation()); b.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); return b; }
+  function restStage() {
+    stage("rest", () => {
+      const r = el("div", "rest");
+      r.appendChild(el("p", null, "Trial " + (run.i + 1) + " of " + run.queue.length));
+      if (run.i > 0) r.appendChild(el("p", null, "Rest your eyes until the last after-image has faded."));
+      const go = el("button", "btn", "Start"); go.type = "button"; go.addEventListener("click", stimStage); r.appendChild(go);
+      r.appendChild(cbtn(run.i > 0 ? "Finish" : "Cancel", closeOv));
+      ov.appendChild(r);
+    });
+  }
+  function stimStage() {
+    const gz = run.queue[run.i], t0 = performance.now();
+    stage("stim", () => {
+      const tm = el("span", "timer", "0 s");
+      bar(cbtn("Cancel", closeOv), "", tm);
+      // one big triangle with a dot at its centre to fix on
+      const st = el("div", "stim"), dot = lumLin(hexLin(gz)) > 0.3 ? "#000000" : "#FFFFFF";
+      st.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,12.76 93,87.24 7,87.24" fill="' + gz + '"/><circle cx="50" cy="62.41" r="1.6" fill="' + dot + '"/></svg>';
+      ov.style.background = calBg; ov.classList.toggle("lightbg", calBg === "#FFFFFF");
+      ov.appendChild(st);
+      timerId = setInterval(() => { tm.textContent = Math.floor((performance.now() - t0) / 1000) + " s"; }, 500);
+    });
+    run.cur = { gaze: gz, t0, bg: calBg };
+  }
+  function eyesClosed() {
+    if (!run || ov.dataset.stage !== "stim" || performance.now() - run.cur.t0 < 1500) return;
+    run.cur.secs = +((performance.now() - run.cur.t0) / 1000).toFixed(1);
+    stage("dark");
+    run.cur.pred = calPredictHex(run.cur.gaze, calib.fit || CAL_DEFAULT, run.cur.bg);
+    run.cur.centre = gridCentre(run.cur.gaze, calib.fit || CAL_DEFAULT, run.cur.bg);
+    darkId = setTimeout(nearStage, 1000);   // the grid is waiting when the eyes open
+  }
+  ov.addEventListener("pointerdown", eyesClosed);
+  document.addEventListener("keydown", (e) => {
+    if (ov.hidden) return;
+    if (e.key === "Escape") closeOv();
+    else if (e.key === " " && ov.dataset.stage === "stim") { e.preventDefault(); eyesClosed(); }
+  });
+  function gridButtons(g, list, onPick) {
+    for (const hx of list) { const b = el("button"); b.type = "button"; b.style.background = hx; b.setAttribute("aria-label", hx); b.addEventListener("click", () => onPick(hx)); g.appendChild(b); }
+  }
+  function gridStage(name, title, list, strip, left, right, onPick) {
+    stage(name, () => {
+      bar(left, title, right);
+      const g = el("div", "grid"); g.style.gridTemplateColumns = "repeat(5, 1fr)";
+      g.style.gridTemplateRows = strip.length ? "repeat(5, 1fr) 10px 1fr" : "repeat(5, 1fr)";
+      gridButtons(g, list, onPick);
+      if (strip.length) { for (let i = 0; i < 5; i++) g.appendChild(el("span")); gridButtons(g, strip, onPick); }
+      ov.appendChild(g);
+    });
+  }
+  function nearStage() {
+    run.cur.from = "near";
+    if (!run.cur.near) run.cur.near = nearSwatches(run.cur.centre);   // keep the same grid when coming back to it
+    const { grid, strip } = run.cur.near;
+    gridStage("near", "Closest colour", grid, strip, cbtn("Back: didn't see it", restStage), cbtn("None of these", coarseStage), (hx) => { run.cur.coarse = null; record(hx); });
+  }
+  function coarseStage() {
+    run.cur.from = "all";
+    stage("coarse", () => {
+      bar(cbtn("Back", nearStage), "All colours", el("span"));
+      const g = el("div", "grid"); g.style.gridTemplateColumns = "repeat(6, 1fr)"; g.style.gridTemplateRows = "repeat(13, 1fr)";
+      gridButtons(g, coarseSwatches(), (hx) => { run.cur.coarse = hx; fineStage(hx); });
+      ov.appendChild(g);
+    });
+  }
+  function fineStage(hx) {
+    const { grid, strip } = fineSwatches(hx);
+    gridStage("fine", "Closest colour", grid, strip, cbtn("Back", run.cur.from === "all" ? coarseStage : nearStage), el("span"), record);
+  }
+  function record(chosen) {
+    const t = { id: "t" + Date.now().toString(36), gaze: run.cur.gaze, coarse: run.cur.coarse, pred: run.cur.pred, via: run.cur.from, chosen, bg: run.cur.bg, secs: run.cur.secs, at: new Date().toISOString() };
+    calib.trials.push(t);
+    if (db) try { db.collection("calibration").doc(t.id).set(t).catch(() => {}); } catch (e) {}   // only the owner's writes are accepted
+    refit();
+    run.i++;
+    if (run.i < run.queue.length) restStage(); else closeOv();
+  }
+  $("calStart").addEventListener("click", () => {
+    const set = calSet === "pal" ? [...new Set(TRI.map(k => colors[k].toUpperCase()))] : STD_SET;
+    run = { queue: shuffle(set), i: 0 };
+    restStage();
+  });
+  renderCal();
+  window.__yantraCal = { fitCalib, calPredictHex };   // for testing
+
+  // screens
+  const VIEWS = ["studio", "export", "calibrate"];
+  let isOwner = false;
+  function showView() {
+    let hv = location.hash.slice(1);
+    if (hv === "viewer-3d") { hv = "export"; try { history.replaceState(null, "", "#export"); } catch (e) {} }   // old links
+    const v = VIEWS.includes(hv) && (hv !== "calibrate" || isOwner) ? hv : "studio";
+    $("studioView").hidden = v !== "studio";
+    $("viewerView").hidden = v !== "export";
+    $("calView").hidden = v !== "calibrate";
+    document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-current", t.dataset.view === v ? "page" : "false"));
+    if (v === "export") renderExport(); else stopPlayer();
+  }
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+    const h = t.dataset.view === "studio" ? "" : "#" + t.dataset.view;
+    try { history.replaceState(null, "", h || location.pathname + location.search); } catch (e) {}
+    if (h) location.hash = h;
+    showView();
+  }));
+  window.addEventListener("hashchange", showView);
+  showView();
+  // Calibrate is the owner's own tool: the tab only appears for the artifact's owner
+  try {
+    const u = window.claude && window.claude.use ? await window.claude.use("user") : null;
+    isOwner = !!(u && (await u.isOwner()));
+  } catch (e) { isOwner = false; }
+  $("calTab").hidden = !isOwner;
+  // only the owner can save palettes, so the Save row is shown only to them
+  $("saveHead").hidden = $("saveRow").hidden = !(isOwner || window.__standalone);
+  if (isOwner && location.hash === "#calibrate") showView();
+
+
+})();
+</script>
+</body>
+</html>

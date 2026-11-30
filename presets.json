@@ -1,0 +1,83 @@
+[
+ {
+  "id": "contrasting-rings",
+  "name": "Contrasting Rings",
+  "note": "Each ring of triangles gives its own after-image colour.",
+  "colors": {
+   "page": "#FFFFFF",
+   "bh_outer": "#AA9D5A",
+   "bh_mid": "#F5F848",
+   "bh_inner": "#F5F848",
+   "bh_stroke": "#8F8450",
+   "field": "#3CC46E",
+   "ring_outer": "#D0DCEE",
+   "ring_inner": "#AA9D5A",
+   "band16": "#8B8045",
+   "petal16": "#FCFC45",
+   "band8": "#F5FFCC",
+   "petal8": "#E04B47",
+   "inner": "#F5FFCC",
+   "line": "#8F8450",
+   "t14": "#15C98F",
+   "t10o": "#C33B91",
+   "t10i": "#7A7B9D",
+   "t8": "#C5A450",
+   "t1": "#00CBA2",
+   "bindu": "#000000"
+  }
+ },
+ {
+  "id": "green-vermillion",
+  "name": "Green Vermillion",
+  "note": "All the triangles in one vermilion, for a single strong after-image.",
+  "colors": {
+   "page": "#FFFFFF",
+   "bh_outer": "#E6C185",
+   "bh_mid": "#B51F27",
+   "bh_inner": "#B51F27",
+   "bh_stroke": "#E6C185",
+   "field": "#23AD87",
+   "ring_outer": "#E6C185",
+   "ring_inner": "#C5DAE0",
+   "band16": "#D2DBDD",
+   "petal16": "#36C5B3",
+   "band8": "#D2DBDD",
+   "petal8": "#9EA74F",
+   "inner": "#EBEEDC",
+   "line": "#B51F27",
+   "t14": "#B51F27",
+   "t10o": "#B51F27",
+   "t10i": "#B51F27",
+   "t8": "#B51F27",
+   "t1": "#B51F27",
+   "bindu": "#FFFFFF"
+  }
+ },
+ {
+  "id": "black-and-white",
+  "name": "Black and White",
+  "note": "A neutral line drawing to colour from scratch.",
+  "colors": {
+   "page": "#FFFFFF",
+   "bh_outer": "#000000",
+   "bh_mid": "#FFFFFF",
+   "bh_inner": "#000000",
+   "bh_stroke": "#000000",
+   "field": "#FFFFFF",
+   "ring_outer": "#000000",
+   "ring_inner": "#FFFFFF",
+   "band16": "#FFFFFF",
+   "petal16": "#FFFFFF",
+   "band8": "#FFFFFF",
+   "petal8": "#FFFFFF",
+   "inner": "#FFFFFF",
+   "line": "#000000",
+   "t14": "#000000",
+   "t10o": "#000000",
+   "t10i": "#000000",
+   "t8": "#000000",
+   "t1": "#000000",
+   "bindu": "#FFFFFF"
+  }
+ }
+]
