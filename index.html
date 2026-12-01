@@ -1233,7 +1233,7 @@ window.__standalone = true;
     }
     const kb = exp.view === "3d" ? 160 : 85;
     return { main: "Download animation (SVG)", sub: cont + " · " + view + " · " + SEQ_NAME[exp.seq] + " " + (glide ? exp.trip : exp.build) + " s · about " + kb + " KB",
-      hint: glide && exp.from === exp.to ? "From and To are the same, so nothing would move." : "Plays in a web browser." };
+      hint: glide && exp.from === exp.to ? "From and To are the same, so nothing would move." : glide && Math.abs(exp.to - exp.from) < 50 ? "From and To are only " + Math.abs(exp.to - exp.from) + " points apart, so the movement is very small (about a pixel on a phone). A range of 100 or more shows clearly." : "Plays in a web browser." };
   }
 
   // ---------- Export: controls ----------
