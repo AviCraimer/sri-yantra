@@ -1155,7 +1155,7 @@ window.__standalone = true;
     if (k === "content" && v === "both" && exp.view === "3d") { exp.view = "flat"; flash(seg("view")); }
     if (k === "view" && v === "3d" && exp.content === "both") { exp.content = "gaze"; flash(seg("content")); }
     if (k === "format" && v === "anim" && exp.content === "both") { exp.content = "gaze"; flash(seg("content")); }
-    if (k === "format" && v === "anim" && exp.seq === "none") { exp.seq = "evo"; flash($("xSeq")); }
+    if (k === "format" && v === "anim" && exp.seq === "none") { exp.seq = exp.view === "3d" ? "glide" : "evo"; flash($("xSeq")); }
     if (k === "format" && v !== "anim" && exp.seq === "glide") { exp.seq = "none"; flash($("xSeq")); }
     if (k === "seq" && v === "glide" && exp.view === "flat") { exp.view = "3d"; flash(seg("view")); }
     if (k === "view" && v === "flat" && exp.seq === "glide") { exp.seq = "evo"; flash($("xSeq")); }
