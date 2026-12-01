@@ -1,4 +1,4 @@
-# Sri Yantra Colour Studio
+# Sri Yantra Studio
 
 A small web app for colouring the Śrī Yantra part by part, for after-image meditation practice. You see the yantra you gaze at beside its exact colour inverse or a predicted after-image, and you can export it as a PDF, an image or an animation.
 

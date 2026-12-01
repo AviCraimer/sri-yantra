@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yantra Colour Studio</title>
+<title>Sri Yantra Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -26,6 +26,8 @@ html, body { margin: 0; }
 body { background: var(--surround); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
 main { max-width: 1080px; margin: 0 auto; padding: 0 16px 48px; display: grid; gap: 14px; }
 h1 { font-size: 20px; margin: 14px 0 0; text-wrap: balance; }
+.byline { margin: 2px 0 0; font-size: 13px; color: var(--ink-soft); }
+.byline a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 h2 { font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); font-weight: 700; }
 button, input { font-family: inherit; }
 button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -209,7 +211,10 @@ select { font: 500 14px var(--font-body); color: var(--ink); background: var(--f
 </head>
 <body>
 <main>
-  <h1>Yantra Colour Studio</h1>
+  <header class="masthead">
+    <h1>Sri Yantra Studio</h1>
+    <p class="byline">by <a href="https://www.firecrystalscribe.com" target="_blank" rel="noopener">Firecrystal Scribe</a></p>
+  </header>
   <nav class="tabs" aria-label="Screens">
     <button type="button" class="tab" data-view="studio">Studio</button>
     <button type="button" class="tab" data-view="export">Export</button>

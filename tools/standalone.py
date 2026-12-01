@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the standalone (GitHub Pages) copy of the Yantra Colour Studio from the artifact's index.html.
+"""Make the standalone (GitHub Pages) copy of the Sri Yantra Studio from the artifact's index.html.
 
 Usage: python3 standalone.py SRC_DIR OUT_DIR
 Copies index.html (patched), yantra.svg, presets.json, ziggurat.json, areas.json.
